@@ -12,6 +12,20 @@ type Bucket = {
 };
 
 const buckets = new Map<string, Bucket>();
+let cleanupTimer: ReturnType<typeof setInterval> | undefined;
+
+function startCleanup(): void {
+  if (cleanupTimer !== undefined) return;
+
+  // ponytail: one scan per minute for a single instance; use a shared store when scaling out.
+  cleanupTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [key, bucket] of buckets) {
+      if (bucket.resetAt <= now) buckets.delete(key);
+    }
+  }, 60_000);
+  cleanupTimer.unref();
+}
 
 function secondsUntil(timestamp: number): number {
   return Math.max(0, Math.ceil((timestamp - Date.now()) / 1000));
@@ -23,6 +37,7 @@ export function createRateLimit({
   windowMs,
 }: RateLimitOptions): RequestHandler {
   return (request, response, next) => {
+    startCleanup();
     const now = Date.now();
     const key = `${keyPrefix}:${request.ip ?? request.socket.remoteAddress ?? "unknown"}`;
     const current = buckets.get(key);
@@ -53,4 +68,6 @@ export function createRateLimit({
 
 export function resetRateLimiters(): void {
   buckets.clear();
+  if (cleanupTimer !== undefined) clearInterval(cleanupTimer);
+  cleanupTimer = undefined;
 }

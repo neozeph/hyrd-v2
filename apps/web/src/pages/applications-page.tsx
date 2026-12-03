@@ -203,7 +203,7 @@ export function ApplicationsPage() {
                     setQuery(event.target.value);
                     setPage(1);
                   }}
-                  placeholder="Search role, company, location"
+                  placeholder="Search role or company"
                   value={query}
                 />
               </label>

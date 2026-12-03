@@ -16,6 +16,11 @@
   "devDependencies": {
     "typescript": "~6.0.2"
   },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
+  },
   "engines": {
     "node": ">=22"
   },
