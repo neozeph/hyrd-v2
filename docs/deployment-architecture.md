@@ -370,7 +370,9 @@ Database recovery:
 
 - Reliable auth on unrelated provider domains is blocked by third-party-cookie restrictions in some browsers.
 - Current API rate limiting is in memory and resets on process restart; it is acceptable for one private staging instance, but not robust for multi-instance production.
-- Known Prisma-related npm audit findings remain from the security assessment.
+- Local dependency audits were cleared on 2026-12-03. See
+  [verification checkpoints](verification-checkpoints.md) for versions and the scoped
+  Effect override. These updates have not been deployed or verified on staging.
 - `CSRF_SECRET` must be a real production-grade secret in staging and production.
 - The API currently has no provider-specific deploy configuration file.
 - The frontend currently requires an explicit `VITE_API_URL`, so same-origin staging should set it to the frontend origin unless a future code change allows relative API URLs.

@@ -196,7 +196,7 @@ describe("application reads", () => {
 
     await screen.findByText("Frontend Engineer");
     await user.click(screen.getByRole("button", { name: "Next page" }));
-    await user.type(screen.getByPlaceholderText("Search role, company, location"), "design");
+    await user.type(screen.getByPlaceholderText("Search role or company"), "design");
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         expect.stringContaining("search=design"),
@@ -244,7 +244,7 @@ describe("application reads", () => {
     renderApp({ initialEntries: ["/applications"] });
 
     const searchInput = await screen.findByPlaceholderText(
-      "Search role, company, location",
+      "Search role or company",
     );
     await user.type(searchInput, "none");
     expect(await screen.findByText("No applications match")).not.toBeNull();
@@ -256,7 +256,7 @@ describe("application reads", () => {
     await waitFor(() => {
       expect(
         screen.getByPlaceholderText<HTMLInputElement>(
-          "Search role, company, location",
+          "Search role or company",
         ).value,
       ).toBe("");
     });

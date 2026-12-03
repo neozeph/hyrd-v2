@@ -1,0 +1,217 @@
+# Verified MVP checkpoints
+
+Started: 2026-12-03. Scope: reproducible local setup, automated baseline,
+focused stabilization, then staging verification. Preserve the existing
+Express/Prisma and React/Vite architecture; add no dependencies or product features.
+
+## 1. Reproducible local setup
+
+- [x] Install the locked dependencies with `npm ci` at the repository root.
+- [x] Create missing API `.env`, API `.env.test`, and web `.env.local` from
+  their checked-in examples. Confirm these files are ignored by Git.
+- [x] Start PostgreSQL with `docker compose up -d`.
+- [x] Create `hyrd_test` once, separately from the development database `hyrd`.
+- [x] Generate Prisma Client and apply migrations to both local databases.
+- [x] Run the documented setup commands and reconcile instructions with results.
+
+Before running database tests, verify that `DATABASE_URL` selects the local
+`hyrd_test` database and `NODE_ENV=test`. Tests delete application records;
+never run them against development, staging, or production data. Do not print
+connection strings containing credentials into reports or commit environment files.
+
+## 2. Automated baseline
+
+Run from the repository root after setup:
+
+```powershell
+npm run typecheck
+npm run lint --workspace=web
+npm test
+npm run build
+git diff --check
+```
+
+- [x] Both workspaces receive TypeScript checks.
+- [x] Frontend lint passes.
+- [x] Frontend tests pass.
+- [x] API tests pass against the dedicated test database.
+- [x] Both production builds pass.
+- [x] Record command results and separate environment failures from code failures.
+
+Do not treat existing CI configuration or mocked frontend tests as proof that
+the deployed application works. Local Node is 24.21.0; CI currently uses Node 22.
+CI remains the check for the configured Node 22 environment.
+
+## 3. Focused stabilization
+
+For each confirmed defect: reproduce it, add a relevant failing regression test,
+make the smallest fix, then rerun the affected checks.
+
+- [x] Reconcile root and frontend READMEs with verified setup and functionality.
+- [x] Resolve the search wording mismatch: the UI now promises role or company,
+  matching the existing API search contract.
+- [x] Address expired rate-limit bucket retention with once-per-minute cleanup.
+- [x] Run a fresh dependency audit and assess affected runtime/development paths
+  before selecting upgrades. Do not use `npm audit fix --force` blindly.
+
+Keep changes independently reviewable. Profile editing, reminders, AI features,
+and infrastructure expansion are outside this milestone.
+
+## 4. Staging verification
+
+Use disposable staging accounts and records. Do not reset or migrate a remote
+database without first identifying the target and reviewing the operation.
+
+- [x] Frontend loads and direct refresh of `/applications` works for authenticated
+  and logged-out browsers. Logged-out access redirects to login.
+- [x] `/api/health` and `/api/ready` succeed; production API docs are disabled.
+- [x] Register, create an application, refresh, edit status, verify dashboard
+  updates, log out, log in, and delete the record.
+- [ ] A second account cannot list, read, update, or delete the first account's data.
+- [ ] Session cookies have the expected Secure, HttpOnly, SameSite, and Path attributes.
+- [x] Invalid CSRF tokens and disallowed unsafe-request origins are rejected.
+- [ ] Expired sessions and unavailable API responses produce usable interface states.
+- [ ] Record the tested deployment revision, date, results, and unresolved limitations.
+
+## Initial evidence
+
+- Working branch: `dev`; tracked working tree was clean before this work.
+- Node 24.21.0 and npm 11.19.0 are available.
+- Initial dependency installation was blocked by registry DNS resolution in the sandbox.
+- Initial Docker check found Docker Desktop installed but its Linux engine unavailable.
+- Dependency installation succeeded after allowing network access; Docker startup
+  and database preparation succeeded with access to the local Docker engine.
+
+## Local baseline results: 2026-12-03
+
+| Check | Result |
+| --- | --- |
+| `npm ci` | Passed; lockfile unchanged |
+| Prisma generation | Passed; CLI discovers `prisma7.config.ts` without a rename |
+| Local migrations | All five applied to each of `hyrd` and `hyrd_test` |
+| `npm run typecheck` | Passed for API and web |
+| `npm run lint --workspace=web` | Passed |
+| API tests | 89 passed across 10 files, including eight database-safety cases |
+| Frontend tests | 53 passed across seven files |
+| `npm run build` | API and web passed |
+| Built API startup | Passed; health returned `ok`, readiness returned `ready` with database `available` |
+| Negative test-runner check | Refused `postgresql://localhost/hyrd` before executing tests |
+| `git diff --check` | Passed |
+
+The API global test setup now validates the database target before loading test
+suites, including rejecting a query parameter that overrides the host. This is
+an accidental-target safeguard, not a substitute for dedicated test credentials
+or a guarantee against a manually configured database tunnel. The frontend now
+has a `typecheck` script, so the root workspace command no longer skips it.
+
+## Dependency audit checkpoint: 2026-12-03
+
+`npm audit --workspaces --json` reported 27 package findings: 12 moderate,
+13 high, and two critical. The critical package findings were `cross-spawn`
+(used by development tools) and `proxy-addr` (through Express). The
+`--omit=dev` workspace audit reported 14 package findings, including both
+critical findings; npm's dependency categorization alone is not proof of
+runtime reachability. Review actual dependency paths and usage before treating
+the audit category as deployed exposure.
+
+Audit reports are package-level signals, not 27 demonstrated exploitable bugs
+in HYRD. All findings indicate a fix is available, but compatible versions,
+runtime exposure, and behavior after upgrading still need review. No dependency
+versions or lockfile were changed in this pass. This supersedes the old audit
+counts in the September security assessment; remediation remains open.
+
+The sections above record the initial baseline. The follow-up results below
+supersede their open dependency-remediation status.
+
+## Stabilization results: 2026-12-03
+
+- Fixed search wording without expanding API behavior. The existing search/filter
+  tests failed with the corrected wording before the UI change, then passed.
+- Added one lazy, unreferenced cleanup timer for all rate-limit buckets. It scans
+  once per minute and removes expired entries, even without another request from
+  the same IP. Active limits remain intact. Reset clears the timer for test isolation.
+  This bounds expired-entry retention, not the number of active IPs or the work
+  of one scan. Distributed rate limiting remains outside the single-instance scope.
+- Added three regression tests. Expired-entry cleanup and timer lifecycle failed
+  before implementation. The active-window test checks that cleanup preserves limits.
+- Applied compatible dependency updates. Selected versions include `proxy-addr`
+  2.0.8, `cross-spawn` 7.1.2, Prisma CLI 7.10.1, Zod 4.6.7, React Router 7.18.7,
+  Vite 8.4.1, and Vitest 4.1.12/API and 5.1.2/web.
+- Prisma config still pins Effect 3.20.0, so a root override scoped to
+  `@prisma/config` selects patched Effect 3.22.1 in the same major version.
+  Remove the override when the selected Prisma config release itself depends on
+  a patched Effect version. Do not remove it merely to simplify the manifest.
+
+| Follow-up check | Result |
+| --- | --- |
+| Clean `npm ci --ignore-scripts` | Passed using the updated lockfile |
+| Full workspace audit | Zero reported vulnerabilities |
+| Production workspace audit (`--omit=dev`) | Zero reported vulnerabilities |
+| `npm test` | 92 API tests and 53 frontend tests passed |
+| `npm run typecheck` | Both workspaces passed |
+| Frontend lint | Passed |
+| `npm run build` | Both workspaces passed, including Prisma generation |
+| Test database migration status | All five migrations current with patched Prisma config |
+
+Audit results are dated evidence, not a guarantee that every security risk is resolved.
+No schema changes, hosted migrations, commits, or deployments were made.
+
+## Existing staging probes: 2026-12-03
+
+Target: `https://hyrd-v2-web.vercel.app` and
+`https://hyrd-staging-api.onrender.com`. Deployment commit was not available from
+these checks. Local changes are uncommitted and have not been deployed, so these
+results describe the existing hosted application only.
+
+| Check | Observed result |
+| --- | --- |
+| Frontend `/` and `/applications` HTTP probes | 200 HTML |
+| Logged-out browser `/applications` refresh | Redirected to login without a routing error |
+| Same-origin proxy `/api/health` | 200, `status=ok` |
+| Direct API health and readiness | 200, `ok` and `ready`, database available |
+| Direct API `/api/docs` and `/api/docs.json` | Both 404 |
+| Guest CSRF cookie | Secure, HttpOnly, SameSite=Lax, Path=/, host-only, session cookie |
+| Invalid CSRF token on unsafe request | 403, `INVALID_CSRF_TOKEN` |
+| Disallowed Origin on unsafe request | 403, `ORIGIN_NOT_ALLOWED` |
+
+## Authenticated staging smoke test: 2026-12-03
+
+The user approved accepting Terms & Conditions for two disposable staging
+accounts. A separate approval authorized deletion of the one fictional application.
+All actions below were performed through the real browser and existing staging API.
+
+| Scenario | Observed result |
+| --- | --- |
+| Register account A | New empty workspace displayed |
+| Refresh signed-in dashboard | Session restored |
+| Create fictional application | List/card displayed it and dashboard total changed from 0 to 1 |
+| Edit status from Saved to Interview | Card changed and interview count changed from 0 to 1 without reload |
+| Refresh and open `/applications` directly | Saved Interview status persisted and route loaded |
+| Register account B after logging out A | Empty dashboard and list, with no record from A |
+| Sign back in as A in the same tab | A's application returned without mixing account caches |
+| Search for a nonmatching term | Correct empty filter state displayed |
+| Read A's record ID while signed in as B | API displayed `Application not found` |
+| Delete the authorized fictional record as A | List became empty and dashboard totals returned to 0 |
+| Log out and request protected API | API displayed `Authentication required` |
+
+Cleanup: the one disposable application was deleted and the browser was logged
+out and closed. Two disposable accounts named `HYRD Smoke A` and `HYRD Smoke B`
+remain in staging because the application exposes no account-deletion endpoint.
+No account passwords, cookie values, or session tokens are recorded here.
+
+Remaining staging gaps: cross-user PATCH/DELETE denial was covered by local API
+tests, not sent against the hosted service. Session-cookie attributes and expiry,
+deliberate API-outage/error-retry behavior, and deployed commit identification
+were not verified. The narrow browser exercised navigation, empty states, and
+the modal, but not a complete accessibility or responsive audit.
+
+Release gate remains open: local dependency, cleanup, and search fixes have not
+been committed or deployed. Repeat the relevant staging checks on the deployed
+revision before claiming those changes work in staging.
+
+## Review
+
+An independent read-only review found no actionable correctness or security
+issues in the scoped stabilization changes. The timer's `unref()` is present
+but lacks a dedicated assertion. Direct dependency major versions were retained,
+while upstream compatible updates changed some transitive major versions.

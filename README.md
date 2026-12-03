@@ -4,10 +4,15 @@
 
 Hyrd is a personal job-application tracker for organizing opportunities, monitoring application progress, and preparing for interviews.
 
-The project is currently focused on building a production-style TypeScript REST API before introducing the React frontend.
+The project includes a TypeScript REST API and a React frontend. The current
+milestone is establishing a reproducible, verified MVP before adding features.
+See [verification checkpoints](docs/verification-checkpoints.md) for progress.
 
 ## Current Features
 
+- Registration, login, logout, and HTTP-only cookie sessions
+- User-owned applications and protected frontend routes
+- React dashboard, application views, and create/edit/detail drawer
 - Create, retrieve, update, and delete job applications
 - Search by company or position
 - Filter applications by status
@@ -42,13 +47,12 @@ The project is currently focused on building a production-style TypeScript REST 
 - GitHub Actions
 - TypeScript strict mode
 
-### Planned Frontend
+### Frontend
 
 - React
 - Vite
 - TypeScript
 - TanStack Query
-- React Hook Form
 - Tailwind CSS
 
 ## Architecture
@@ -121,7 +125,9 @@ Copy-Item apps/api/.env.test.example apps/api/.env.test
 
 The local defaults expect PostgreSQL on port `5432`.
 
-Never commit `.env` or `.env.test`.
+Copy `apps/web/.env.example` to `apps/web/.env.local` for the frontend.
+Copy examples only when the destination does not already exist.
+Never commit `.env`, `.env.test`, or `.env.local`.
 
 ### Cookie Authentication Security
 
@@ -179,24 +185,27 @@ Create the test database once:
 docker exec hyrd-postgres createdb -U hyrd hyrd_test
 ```
 
-Apply development migrations:
+Generate Prisma Client and apply checked-in development migrations:
 
 ```bash
-cd apps/api
-npx prisma migrate dev
+npm run prisma:generate --workspace=@hyrd/api
+npm exec --workspace=@hyrd/api -- prisma migrate deploy
 ```
 
 Apply migrations to the test database:
 
 ```bash
-npx dotenv -e .env.test -- prisma migrate deploy
+npm exec --workspace=@hyrd/api -- dotenv -e .env.test -- prisma migrate deploy
 ```
 
-Return to the repository root:
+Run these commands from the repository root. Use the API `prisma:migrate`
+script when intentionally creating a new schema migration.
 
-```bash
-cd ../..
-```
+The API test runner refuses connections unless `NODE_ENV=test` and
+`DATABASE_URL` points to a PostgreSQL database named `hyrd_test` on `localhost`,
+`127.0.0.1`, or `::1`. Tests delete application records during cleanup, so never
+point them at development or remote databases. Ensure inherited environment
+variables do not override the intended test connection.
 
 ## Development
 
@@ -205,6 +214,10 @@ Start the API:
 ```bash
 npm run dev:api
 ```
+
+In a second terminal, start the frontend with `npm run dev --workspace=web`.
+It normally runs at `http://localhost:5173` and calls the API using
+`VITE_API_URL` from `apps/web/.env.local`.
 
 The API runs at:
 
@@ -291,6 +304,7 @@ Run all local quality checks:
 
 ```bash
 npm run typecheck
+npm run lint --workspace=web
 npm test
 npm run build
 ```
@@ -325,9 +339,10 @@ A failing step causes the workflow to fail.
 
 ## Current Limitations
 
-- Authentication has not been implemented.
-- All API data currently belongs to one logical user.
-- The React frontend has not yet been created.
+- Settings display account information but do not support profile updates.
+- Privacy and terms routes contain draft content.
+- Search matches company and position, not location.
+- Local stabilization changes still require deployment and authenticated staging verification.
 - File uploads, email integration, and AI features are outside the current MVP.
 
 ## Planned Free Deployment

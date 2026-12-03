@@ -2,6 +2,12 @@
 
 Date: 2026-09-04
 
+Update: 2026-12-03. This is a historical assessment. Local dependency remediation
+now produces zero findings in full and production workspace npm audits, with
+passing builds and tests. See [verification checkpoints](verification-checkpoints.md)
+for dependency versions, the scoped Effect override, and staging limits. The
+historical counts below have not been recast as a new full security assessment.
+
 Scope: HYRD monorepo current working tree, including Sprint 9 Part 1 cookie-auth security hardening. This assessment reviewed implementation and tests for `apps/api`, `apps/web`, CI, environment examples, and dependency metadata. It did not perform active external testing, ZAP scanning, deployment testing, dependency upgrades, or remediation.
 
 Frameworks:
@@ -77,7 +83,7 @@ Cross-origin cookie implications:
 - OWASP Top 10: A03:2025 Software Supply Chain Failures
 - OWASP API Top 10: API8:2023 Security Misconfiguration
 - ASVS 5.0: V14 Configuration, dependency, and build security
-- Status: Open
+- Status: Mitigated locally on 2026-12-03. Deployment verification remains pending.
 - Evidence: Initial `npm audit --workspaces --audit-level=low` reported 5 vulnerabilities: high issues in `deepmerge-ts@7.1.5` and `mysql2@3.15.3` through `prisma@7.10.0`, and moderate issues in `qs@6.15.3`. Sprint 9 Part 3A triage found these paths:
   - `@hyrd/api` -> `prisma@7.10.0` -> `@prisma/config@7.10.0` -> `deepmerge-ts@7.1.5`
   - `@hyrd/api` -> `prisma@7.10.0` -> `mysql2@3.15.3`
