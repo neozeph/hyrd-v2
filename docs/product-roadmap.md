@@ -179,10 +179,18 @@ Split this milestone so privacy/account work does not turn one task into a large
    5 MiB cap). The user reports its PR and deployment complete. Reauthenticated
    account deletion is now implemented locally with password/typed confirmation,
    CSRF/Origin checks, rate limiting, cascade deletion, and all-session revocation.
-   Its manual commit, CI, deployment, and deployed browser checks remain pending.
+   Account deletion is committed as `3a41d5b`. The user reports its PR and deployment
+   complete. Its CI result and deployed browser behavior have not been independently verified.
 4. Resolve privacy/retention wording and decide account recovery before public signup.
    Recovery email is not assumed free or available: verify delivery, domain, quota,
    and abuse controls first. Until then, use a limited/disposable-account beta.
+   Public draft pages now describe export, deletion scope, backup uncertainty, and
+   the absence of password recovery. The owner chose to defer password recovery
+   while retaining it as a requirement before a wider public release. Registration
+   now discloses the risk of losing account access during the limited beta.
+   Privacy contact and configured backup retention remain pending. This does not
+   finalize the privacy policy or terms. The beta notice does not restrict who can
+   register or implement an invitation system.
 
 M0A exit evidence: input boundary tests pass, a fresh checkout can run documented
 checks, and a repeatable browser journey passes. A limited/disposable-account beta

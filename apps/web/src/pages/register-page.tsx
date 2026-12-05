@@ -213,6 +213,14 @@ export function RegisterPage() {
       intro="Start tracking roles under your HYRD account."
       mode="register"
     >
+      <aside aria-label="Limited beta" className="mb-4 border border-hyrd-border bg-[#fbfaf6] px-3 py-3 text-sm leading-6 text-hyrd-muted">
+        <p className="font-semibold text-hyrd-navy">Limited beta: no password recovery yet</p>
+        <p>
+          If you forget your password, you cannot reset it through HYRD and may lose
+          access to your applications. Save your password securely and keep exports
+          of applications you need. Password recovery is planned for a wider release.
+        </p>
+      </aside>
       <form className="auth-register-form" noValidate onSubmit={handleSubmit}>
         <AuthField
           autoComplete="name"

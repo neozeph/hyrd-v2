@@ -333,3 +333,26 @@ recovery, unrestricted large exports, import/restore, and post-deployment eviden
 No dependencies, schema migrations, hosted data, or Git staging/commits were changed.
 Manual commit, CI run, deployment, and authorized disposable-account staging deletion
 remain pending. Deletion removes active database records, not backups or exported files.
+
+## Limited-beta recovery disclosure: 2026-12-05
+
+- Owner decided password recovery is needed before a wider public release but
+  deferred for now. Registration now states the lack of recovery before its form.
+  This is a notice, not an invitation-only registration restriction.
+- Public draft privacy/terms copy describes export, deletion scope, and unavailable
+  recovery. Privacy contact and configured backup retention remain unresolved.
+- The longer registration page exposed top clipping on short desktop screens.
+  The new regression failed with the heading at y=-116.03125 on a 1280x500 viewport,
+  then passed after registration-only safe centering. Mobile390x844 also passed.
+  Bottom-edge checks round fractional CSS coordinates to whole pixels.
+- Verification: 65 frontend tests passed, frontend lint passed, browser-test type
+  check passed, final frontend production build passed, all five local browser
+  journeys passed, and `git diff --check` passed. Read-only review found no issues.
+- The browser harness initially could not start because Docker was offline.
+  Started the existing local Docker/PostgreSQL environment and closed the temporary
+  Vite layout server before rerunning the dedicated harness successfully.
+
+No API behavior, database schema, dependency, or hosted data changes. API test suites
+were not rerun for this frontend/copy change. Manual commit and deployment remain
+pending. Suggested single commit for this related slice, including the prior draft-page
+updates: `feat: disclose beta recovery limitations before registration`.
