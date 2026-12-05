@@ -184,6 +184,67 @@ describe("Applications API", () => {
     } finally { await prisma.user.deleteMany({ where: { id: foreign.id } }); }
   });
 
+  it("captures pasted descriptions, preserves source metadata, omits long list text, and exports deadlines", async () => {
+    const jobDescription = "  Build accessible tools.\n\n<script>literal text</script> 界  ";
+    const before = Date.now();
+    const created = await agent.post("/api/applications").send({
+      company: "Snapshot fixture", position: "Engineer", jobDescription,
+      jobUrl: "https://example.com/current", jobDescriptionSourceUrl: "https://example.com/original",
+      applicationDeadline: "2028-02-29",
+    }).expect(201);
+    const id = created.body.id as string;
+    const capturedAt = created.body.jobDescriptionCapturedAt as string;
+    expect(Date.parse(capturedAt)).toBeGreaterThanOrEqual(before);
+    expect(Date.parse(capturedAt)).toBeLessThanOrEqual(Date.now());
+    expect(created.body).toMatchObject({ jobDescription, jobDescriptionSourceUrl: "https://example.com/original", applicationDeadline: "2028-02-29" });
+    const updated = await agent.patch(`/api/applications/${id}`).send({ jobUrl: "https://example.com/new", notes: "Unrelated edit" }).expect(200);
+    expect(updated.body).toMatchObject({ jobDescription, jobDescriptionCapturedAt: capturedAt, jobDescriptionSourceUrl: "https://example.com/original" });
+    expect((await agent.get("/api/applications").expect(200)).body.data[0]).not.toHaveProperty("jobDescription");
+    expect((await agent.get("/api/applications/export").expect(200)).body.applications)
+      .toContainEqual(expect.objectContaining({ id, jobDescription, jobDescriptionCapturedAt: capturedAt, jobDescriptionSourceUrl: "https://example.com/original", applicationDeadline: "2028-02-29" }));
+    const replacement = await agent.patch(`/api/applications/${id}`).send({ jobDescription: "Replacement text" }).expect(200);
+    expect(replacement.body.jobDescription).toBe("Replacement text");
+    expect(Date.parse(replacement.body.jobDescriptionCapturedAt)).toBeGreaterThanOrEqual(Date.parse(capturedAt));
+    expect(replacement.body).not.toHaveProperty("jobDescriptionSourceUrl");
+    const cleared = await agent.patch(`/api/applications/${id}`).send({ jobDescription: null, applicationDeadline: null }).expect(200);
+    for (const field of ["jobDescription", "jobDescriptionSourceUrl", "jobDescriptionCapturedAt", "applicationDeadline"]) {
+      expect(cleared.body).not.toHaveProperty(field);
+    }
+    expect(cleared.body.notes).toBe("Unrelated edit");
+  });
+
+  it("round-trips Unicode snapshots at the advertised description and source limits", async () => {
+    const prefix = "https://example.com/";
+    const source = prefix + "😀".repeat(2000 - prefix.length);
+    const description = "😀".repeat(20000);
+    const created = await agent.post("/api/applications").send({ company: "Unicode fixture", position: "Engineer", jobDescription: description, jobDescriptionSourceUrl: source }).expect(201);
+    expect(created.body.jobDescription).toBe(description);
+    expect(created.body.jobDescriptionSourceUrl).toBe(source);
+    await agent.patch(`/api/applications/${created.body.id}`).send({ jobDescription: `${description}😀` }).expect(400);
+    await agent.patch(`/api/applications/${created.body.id}`).send({ jobDescription: "Replacement", jobDescriptionSourceUrl: `${source}😀` }).expect(400);
+  });
+
+  it("rejects foreign snapshot access and invalid writes without changing saved descriptions", async () => {
+    const foreign = await deletionAccount();
+    try {
+      const created = await agent.post("/api/applications").send({ company: "Private snapshot", position: "Engineer", jobDescription: "Private fictional text", applicationDeadline: "2026-12-05" }).expect(201);
+      const id = created.body.id as string;
+      await foreign.client.get(`/api/applications/${id}`).expect(404);
+      await foreign.client.patch(`/api/applications/${id}`).set("X-CSRF-Token", foreign.token)
+        .send({ jobDescription: "Foreign edit", applicationDeadline: null }).expect(404);
+      expect((await foreign.client.get("/api/applications/export").expect(200)).body.applications).toEqual([]);
+      for (const invalid of [
+        { jobDescription: "x".repeat(20001) }, { applicationDeadline: "2026-04-31" },
+        { jobDescription: "Replacement", jobDescriptionSourceUrl: "ftp://example.com/job" },
+        { jobDescriptionCapturedAt: "2026-01-01T00:00:00Z" },
+      ]) {
+        await agent.patch(`/api/applications/${id}`).send(invalid).expect(400);
+      }
+      expect((await agent.get(`/api/applications/${id}`).expect(200)).body)
+        .toMatchObject({ jobDescription: "Private fictional text", applicationDeadline: "2026-12-05" });
+    } finally { await prisma.user.deleteMany({ where: { id: foreign.id } }); }
+  });
+
   it("rejects unauthenticated requests", async () => {
     const response = await request(app).get("/api/applications");
 

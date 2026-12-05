@@ -35,6 +35,7 @@ export async function getApplicationExport(userId: string): Promise<ApplicationE
           location: true, jobUrl: true, notes: true, appliedAt: true,
           createdAt: true, updatedAt: true,
           nextAction: true, followUpDate: true,
+          jobDescription: true, jobDescriptionSourceUrl: true, jobDescriptionCapturedAt: true, applicationDeadline: true,
         },
       });
       for (const record of records) {
@@ -123,6 +124,7 @@ export async function getAllApplications(
   const [records, total] = await prisma.$transaction([
     prisma.jobApplication.findMany({
       where,
+      omit: { jobDescription: true },
       orderBy: [orderBy, { id: "asc" }],
       skip: (page - 1) * limit,
       take: limit,
@@ -195,6 +197,12 @@ export async function addApplication(
       company: input.company,
       position: input.position,
       status: input.status ?? "saved",
+      ...(input.jobDescription !== undefined ? {
+        jobDescription: input.jobDescription,
+        jobDescriptionSourceUrl: input.jobDescriptionSourceUrl ?? null,
+        jobDescriptionCapturedAt: new Date(),
+      } : {}),
+      ...(input.applicationDeadline !== undefined ? { applicationDeadline: new Date(`${input.applicationDeadline}T00:00:00.000Z`) } : {}),
       ...(input.nextAction !== undefined ? { nextAction: input.nextAction } : {}),
       ...(input.followUpDate !== undefined ? { followUpDate: new Date(`${input.followUpDate}T00:00:00.000Z`) } : {}),
 
@@ -240,6 +248,12 @@ export async function updateApplicationById(
 
     data: {
       ...(updates.company !== undefined ? { company: updates.company } : {}),
+      ...(updates.jobDescription !== undefined ? {
+        jobDescription: updates.jobDescription,
+        jobDescriptionSourceUrl: updates.jobDescription === null ? null : updates.jobDescriptionSourceUrl ?? null,
+        jobDescriptionCapturedAt: updates.jobDescription === null ? null : new Date(),
+      } : {}),
+      ...(updates.applicationDeadline !== undefined ? { applicationDeadline: updates.applicationDeadline === null ? null : new Date(`${updates.applicationDeadline}T00:00:00.000Z`) } : {}),
       ...(updates.nextAction !== undefined ? { nextAction: updates.nextAction } : {}),
       ...(updates.followUpDate !== undefined ? { followUpDate: updates.followUpDate === null ? null : new Date(`${updates.followUpDate}T00:00:00.000Z`) } : {}),
 

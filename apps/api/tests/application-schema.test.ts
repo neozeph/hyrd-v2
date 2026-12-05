@@ -7,6 +7,35 @@ import {
 const validApplication = { company: "Example", position: "Engineer" };
 
 describe("application input boundaries", () => {
+  it("preserves pasted description whitespace and accepts independent date-only deadlines", () => {
+    const jobDescription = "  Role details\n\n<script>literal text</script>  ";
+    expect(createApplicationSchema.parse({ ...validApplication, jobDescription, jobDescriptionSourceUrl: "https://example.com/original", applicationDeadline: "2028-02-29" }))
+      .toMatchObject({ jobDescription, applicationDeadline: "2028-02-29" });
+    expect(updateApplicationSchema.parse({ jobDescription: null, applicationDeadline: null }))
+      .toEqual({ jobDescription: null, applicationDeadline: null });
+  });
+  it("bounds description and source, rejects orphan sources and forged capture dates", () => {
+    expect(createApplicationSchema.safeParse({ ...validApplication, jobDescription: "x".repeat(20000) }).success).toBe(true);
+    for (const fields of [
+      { jobDescription: " " }, { jobDescription: "x".repeat(20001) }, { jobDescription: "text\u0000tail" },
+      { jobDescription: "text", jobDescriptionSourceUrl: "javascript:alert(1)" },
+      { jobDescription: "text", jobDescriptionSourceUrl: "https://example.com/\u0000" },
+      { jobDescription: "text", jobDescriptionSourceUrl: `https://example.com/${"x".repeat(2000)}` },
+      { jobDescriptionSourceUrl: "https://example.com/job" },
+      { jobDescription: "text", jobDescriptionCapturedAt: "2026-12-01T00:00:00Z" },
+      { applicationDeadline: "2026-02-29" }, { applicationDeadline: "2026-12-05T00:00:00Z" },
+    ]) {
+      expect(createApplicationSchema.safeParse({ ...validApplication, ...fields }).success).toBe(false);
+      expect(updateApplicationSchema.safeParse(fields).success).toBe(false);
+    }
+  });
+  it("measures snapshot text and source boundaries in Unicode code points", () => {
+    const prefix = "https://example.com/";
+    const source = prefix + "😀".repeat(2000 - prefix.length);
+    expect(createApplicationSchema.safeParse({ ...validApplication, jobDescription: "😀".repeat(20000), jobDescriptionSourceUrl: source }).success).toBe(true);
+    expect(updateApplicationSchema.safeParse({ jobDescription: "😀".repeat(20001) }).success).toBe(false);
+    expect(updateApplicationSchema.safeParse({ jobDescription: "Text", jobDescriptionSourceUrl: `${source}😀` }).success).toBe(false);
+  });
   it("accepts independent next actions and real date-only follow-ups", () => {
     expect(createApplicationSchema.parse({ ...validApplication, nextAction: "  Email recruiter  ", followUpDate: "2028-02-29" }))
       .toMatchObject({ nextAction: "Email recruiter", followUpDate: "2028-02-29" });

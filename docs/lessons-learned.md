@@ -1,5 +1,32 @@
 # HYRD lessons learned
 
+## 2026-12-05: A saved snapshot is a user record, not a verified webpage
+
+**Concept:** Saving pasted text preserves what the user supplied. Its source URL is
+a reference, and its server timestamp records the save operation. Neither proves
+what the employer published. Separate source metadata keeps an ordinary Job URL
+edit from silently rewriting the saved copy's provenance.
+
+**HYRD example:** Snapshot text, source, and capture time update or clear together.
+The database checks their consistency. Plain-text rendering keeps HTML-looking
+content literal. The local browser test observed save, refresh, re-edit, replacement,
+export, and clearing without fetching the source. Deadline dates remain independent.
+
+**Observed UI lesson:** A prefilled textarea nested in its label made exact label
+lookup include the initial text. The same browser test failed during re-edit, then
+passed after linking a separate label and textarea ID. A field looking correct
+does not establish that its accessible label remains usable.
+
+**Question:** Why not render the pasted description as HTML?
+**Answer:** Untrusted markup could create unwanted elements or execute code. React
+text rendering preserves readable content without interpreting tags.
+
+**Question:** Should every review finding be implemented immediately?
+**Answer:** No. Verify it against installed code and observable behavior. A proposed
+Unicode-length mismatch was disproved with installed Zod 4.6.7 and real HTTP/database
+tests accepting 20,000 emoji in a description and rejecting 20,001. Boundary tests
+now protect that behavior. Understanding remains unconfirmed until the user responds.
+
 ## 2026-12-05: Calendar dates are different from instants
 
 **Concept:** A follow-up on December 6 is a calendar date, not midnight in a particular

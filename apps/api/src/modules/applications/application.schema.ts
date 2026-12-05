@@ -17,13 +17,26 @@ const jobUrlSchema = z
   .url("Job URL must be valid")
   .regex(/^https?:\/\//i, "Job URL must use HTTP or HTTPS");
 
+const descriptionSchema = z.string().min(1).max(20000, "Job description must contain at most 20,000 characters")
+  .refine((value) => value.trim().length > 0, "Job description cannot be blank")
+  .refine((value) => !value.includes("\u0000"), "Job description cannot contain null characters");
+const descriptionSourceSchema = jobUrlSchema.max(2000, "Source URL must contain at most 2,000 characters")
+  .refine((value) => !value.includes("\u0000"), "Source URL cannot contain null characters");
+
+function validateSnapshot(input: { jobDescription?: string | null | undefined; jobDescriptionSourceUrl?: string | null | undefined }, context: z.RefinementCtx) {
+  if (input.jobDescriptionSourceUrl !== undefined && typeof input.jobDescription !== "string" &&
+    !(input.jobDescription === null && input.jobDescriptionSourceUrl === null)) {
+    context.addIssue({ code: "custom", path: ["jobDescriptionSourceUrl"], message: "Include the job description when saving its source URL" });
+  }
+}
+
 export const applicationIdSchema = z
   .string({
     error: "Application ID must be a valid UUID",
   })
   .uuid("Application ID must be a valid UUID");
 
-export const createApplicationSchema = z
+const applicationFieldsSchema = z
   .object({
     company: z
       .string({ error: "Company is required" })
@@ -47,11 +60,16 @@ export const createApplicationSchema = z
     notes: z.string().trim().optional(),
     nextAction: nextActionSchema.optional(),
     followUpDate: calendarDateSchema.optional(),
+    jobDescription: descriptionSchema.optional(),
+    jobDescriptionSourceUrl: descriptionSourceSchema.optional(),
+    applicationDeadline: calendarDateSchema.optional(),
     appliedAt: z.string().datetime("Applied date must be valid").optional(),
   })
   .strict();
 
-export const updateApplicationSchema = createApplicationSchema
+export const createApplicationSchema = applicationFieldsSchema.superRefine(validateSnapshot);
+
+export const updateApplicationSchema = applicationFieldsSchema
   .partial()
   .extend({
     company: z
@@ -73,12 +91,16 @@ export const updateApplicationSchema = createApplicationSchema
     notes: z.string().trim().nullable().optional(),
     nextAction: nextActionSchema.nullable().optional(),
     followUpDate: calendarDateSchema.nullable().optional(),
+    jobDescription: descriptionSchema.nullable().optional(),
+    jobDescriptionSourceUrl: descriptionSourceSchema.nullable().optional(),
+    applicationDeadline: calendarDateSchema.nullable().optional(),
     appliedAt: z
       .string()
       .datetime("Applied date must be valid")
       .nullable()
       .optional(),
   })
+  .superRefine(validateSnapshot)
   .refine((input) => Object.keys(input).length > 0, {
     message: "At least one field is required",
   });

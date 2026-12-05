@@ -500,6 +500,10 @@ export const openApiDocument = {
           notes: {
             type: "string",
           },
+          jobDescription: { type: "string", minLength: 1, maxLength: 20000, description: "Plain text preserved as saved. Included in detail/export responses, omitted from lists." },
+          jobDescriptionSourceUrl: { type: "string", format: "uri", maxLength: 2000, description: "User-supplied HTTP/HTTPS reference, not fetched or verified." },
+          jobDescriptionCapturedAt: { type: "string", format: "date-time", readOnly: true, description: "Server-recorded time the current snapshot was saved." },
+          applicationDeadline: { type: "string", format: "date", description: "YYYY-MM-DD, years 0001–9999. No closing time or timezone is implied." },
           nextAction: { type: "string", minLength: 1, maxLength: 200 },
           followUpDate: { type: "string", format: "date", description: "Calendar date YYYY-MM-DD, years 0001–9999. No timezone conversion." },
 
@@ -555,6 +559,9 @@ export const openApiDocument = {
           notes: {
             type: "string",
           },
+          jobDescription: { type: "string", minLength: 1, maxLength: 20000, description: "Nonblank plain text, no null characters. Whitespace is preserved." },
+          jobDescriptionSourceUrl: { type: "string", format: "uri", maxLength: 2000, description: "HTTP/HTTPS only. Requires jobDescription in the same request. Not fetched." },
+          applicationDeadline: { type: "string", format: "date", description: "YYYY-MM-DD, years 0001–9999." },
           nextAction: { type: "string", minLength: 1, maxLength: 200 },
           followUpDate: { type: "string", format: "date", description: "Calendar date YYYY-MM-DD, years 0001–9999. No timezone conversion." },
 
@@ -595,6 +602,9 @@ export const openApiDocument = {
             oneOf: [{ type: "string", format: "uri" }, { type: "null" }],
           },
 
+          jobDescription: { type: "string", nullable: true, minLength: 1, maxLength: 20000, description: "Replace the current snapshot, updating server capture time. Null clears text, source and capture time. Omit to preserve." },
+          jobDescriptionSourceUrl: { type: "string", nullable: true, format: "uri", maxLength: 2000, description: "HTTP/HTTPS only. Include jobDescription when changing source. Omission during replacement clears the previous source." },
+          applicationDeadline: { type: "string", nullable: true, format: "date", description: "YYYY-MM-DD, years 0001–9999. Null clears, omission preserves." },
           nextAction: { type: "string", nullable: true, minLength: 1, maxLength: 200 },
           followUpDate: { type: "string", format: "date", nullable: true, description: "Send null to clear. Omit to preserve." },
           notes: {

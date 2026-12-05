@@ -28,6 +28,10 @@ model JobApplication {
   notes     String?           @db.Text
   nextAction String?          @map("next_action") @db.VarChar(200)
   followUpDate DateTime?       @map("follow_up_date") @db.Date
+  jobDescription String?      @map("job_description") @db.Text
+  jobDescriptionSourceUrl String? @map("job_description_source_url") @db.VarChar(2000)
+  jobDescriptionCapturedAt DateTime? @map("job_description_captured_at") @db.Timestamptz(3)
+  applicationDeadline DateTime? @map("application_deadline") @db.Date
   appliedAt DateTime?         @map("applied_at") @db.Timestamptz(3)
   createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
