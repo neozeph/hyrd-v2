@@ -55,7 +55,8 @@ requests to other origins are blocked and fail the test. Service workers are dis
 Three scenarios currently cover:
 
 1. Registration, create/update/delete, persisted data after refresh, immediate
-   dashboard counts, protected deep-link refresh, logout, and login.
+   dashboard counts, protected deep-link refresh, logout, and login. The journey
+   also downloads JSON from Settings, parses the real file, and checks its owned application content.
 2. Expiry of the test account's actual database session and login redirection.
 3. A deliberately injected HTTP 500 on the stats read, followed by retry against
    the restored real API. Only the failure is simulated, not successful CRUD responses.

@@ -1,4 +1,5 @@
 import type {
+  ApplicationExport,
   ApplicationListResponse,
   ApplicationStats,
   ApplicationStatus,
@@ -179,6 +180,22 @@ export async function getApplicationStatsRequest(
 ): Promise<ApplicationStats> {
   const response = await apiRequest<unknown>("/api/applications/stats", { signal });
   return parseStats(response);
+}
+
+export async function getApplicationsExportRequest(signal?: AbortSignal): Promise<ApplicationExport> {
+  const response = await apiRequest<unknown>("/api/applications/export", { signal });
+  if (
+    !isRecord(response) || response.schemaVersion !== 1 ||
+    !isString(response.exportedAt) || !/^\d{4}-\d{2}-\d{2}T/.test(response.exportedAt) ||
+    !Number.isFinite(Date.parse(response.exportedAt)) || !Array.isArray(response.applications)
+  ) {
+    throw new Error("Invalid application export.");
+  }
+  return {
+    schemaVersion: 1,
+    exportedAt: response.exportedAt,
+    applications: response.applications.map(parseApplication),
+  };
 }
 
 export async function getApplicationRequest(

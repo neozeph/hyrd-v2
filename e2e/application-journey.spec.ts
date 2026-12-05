@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { test as base, expect, type Page } from "@playwright/test";
 import { prisma } from "../apps/api/src/lib/prisma.js";
 
@@ -79,6 +80,23 @@ test("registers, persists CRUD, refreshes dashboard counts, and logs in/out", as
   await page.getByLabel("Password", { exact: true }).fill(account.password);
   await page.getByRole("button", { name: "Enter HYRD", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Browser Test Engineer", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  const downloadStarted = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export applications (JSON)", exact: true }).click();
+  const download = await downloadStarted;
+  expect(download.suggestedFilename()).toMatch(/^hyrd-applications-\d{4}-\d{2}-\d{2}\.json$/);
+  const downloadedPath = await download.path();
+  expect(downloadedPath).not.toBeNull();
+  const exported = JSON.parse(await readFile(downloadedPath!, "utf8"));
+  expect(exported.schemaVersion).toBe(1);
+  expect(exported.applications).toHaveLength(1);
+  expect(exported.applications[0]).toMatchObject({
+    company: "Fictional Company", position: "Browser Test Engineer", status: "interview",
+  });
+  expect(exported.applications[0]).not.toHaveProperty("userId");
+  await page.getByRole("link", { name: "Applications", exact: true }).click();
+  await expect(page).toHaveURL(/\/applications$/);
   await page.getByRole("button", { name: "View Details", exact: true }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("button", { name: "Delete application", exact: true }).click();

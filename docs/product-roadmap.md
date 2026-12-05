@@ -175,6 +175,8 @@ Split this milestone so privacy/account work does not turn one task into a large
 
 3. Add authenticated, field-selected JSON export first and reauthenticated account deletion in separate tasks. Test
    ownership, CSRF, password confirmation, cascade behavior, and session invalidation.
+   JSON application export is now implemented and verified locally (1,000 records/
+   5 MiB cap), pending manual commit/CI/deployment. Account deletion remains unimplemented.
 4. Resolve privacy/retention wording and decide account recovery before public signup.
    Recovery email is not assumed free or available: verify delivery, domain, quota,
    and abuse controls first. Until then, use a limited/disposable-account beta.
@@ -398,3 +400,17 @@ adding a subscription screen or an unexplained AI score.
 - No new dependency, database migration, Git staging/commit, or deployment.
   Existing stored non-web links are not rewritten. They must be corrected or
   cleared when submitted in a later edit under the new policy.
+
+## Implementation evidence: application JSON export, 2026-12-05
+
+Settings downloads a versioned, owned application snapshot through
+`GET /api/applications/export`. The read-only snapshot uses batches of 50 with
+record/UTF-8 byte limits, private/no-store headers, and an explicit public-field
+mapper. Larger exports fail entirely rather than losing records silently.
+The UI cancels on navigation and handles expired sessions, limits, and retry.
+
+Full local verification passed: 111 API tests, 62 web tests, and three browser
+scenarios including parsing the actual downloaded JSON. Types, lint, builds, and
+audit passed with zero findings. Focused review found no actionable issues.
+This does not complete account deletion/recovery, full account backup, CSV/import,
+or hosted verification. No dependency, schema migration, commit, or deployment was added.

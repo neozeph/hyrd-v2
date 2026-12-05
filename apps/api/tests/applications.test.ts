@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "../src/lib/prisma.js";
 import { app } from "../src/app.js";
 import { resetApplications } from "../src/modules/applications/application.repository.js";
+import { resetRateLimiters } from "../src/middleware/rate-limit.js";
 
 const nonexistentApplicationId = "00000000-0000-4000-8000-000000000000";
 
@@ -38,7 +39,7 @@ async function removeTestUsers() {
   await prisma.user.deleteMany({
     where: {
       email: {
-        in: [TEST_EMAIL, SECOND_USER_EMAIL, STATS_USER_EMAIL],
+        in: [TEST_EMAIL, SECOND_USER_EMAIL, STATS_USER_EMAIL, "foreign-export@hyrd.dev"],
       },
     },
   });
@@ -64,6 +65,7 @@ describe("Applications API", () => {
   });
 
   beforeEach(async () => {
+    resetRateLimiters();
     await resetApplications();
   });
 
@@ -80,6 +82,87 @@ describe("Applications API", () => {
     expect(response.body).toEqual({
       error: "Authentication required",
     });
+  });
+
+  it("requires authentication to export applications", async () => {
+    await request(app).get("/api/applications/export").expect(401);
+  });
+
+  it("exports an empty versioned document with private download headers", async () => {
+    const response = await agent.get("/api/applications/export").expect(200);
+    expect(response.body).toEqual({
+      schemaVersion: 1,
+      exportedAt: expect.any(String),
+      applications: [],
+    });
+    expect(Number.isNaN(Date.parse(response.body.exportedAt))).toBe(false);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.headers["content-disposition"]).toMatch(/^attachment; filename="hyrd-applications-\d{4}-\d{2}-\d{2}\.json"$/);
+    expect(response.headers["content-type"]).toContain("application/json");
+  });
+
+  it("exports every owned field beyond one page without other users or auth fields", async () => {
+    const owner = await prisma.user.findUniqueOrThrow({ where: { email: TEST_EMAIL } });
+    const foreign = await prisma.user.create({ data: {
+      name: "Foreign Export Tester", email: "foreign-export@hyrd.dev", passwordHash: "fixture-secret-not-for-export",
+    } });
+    try {
+      await prisma.jobApplication.createMany({ data: Array.from({ length: 101 }, (_, index) => ({
+        userId: owner.id, company: `Export ${index}`, position: "Engineer", status: "interview" as const,
+        location: "Remote", notes: "Private application notes", jobUrl: "https://example.com/job",
+        appliedAt: new Date("2026-12-01T00:00:00.000Z"),
+      })) });
+      await prisma.jobApplication.create({ data: { userId: foreign.id, company: "Foreign company", position: "Hidden" } });
+      const response = await agent.get("/api/applications/export").expect(200);
+      expect(response.body.applications).toHaveLength(101);
+      expect(new Set(response.body.applications.map((item: { id: string }) => item.id)).size).toBe(101);
+      for (const item of response.body.applications) {
+        expect(Object.keys(item).sort()).toEqual([
+          "id", "company", "position", "status", "location", "notes", "jobUrl", "appliedAt", "createdAt", "updatedAt",
+        ].sort());
+        expect(item.company).toMatch(/^Export /);
+        expect(item.notes).toBe("Private application notes");
+        expect(item.appliedAt).toBe("2026-12-01T00:00:00.000Z");
+      }
+    } finally {
+      await prisma.user.delete({ where: { id: foreign.id } });
+    }
+  });
+
+  it("rejects export filters and user-selection parameters", async () => {
+    await agent.get("/api/applications/export?userId=someone-else").expect(400);
+    await agent.get("/api/applications/export?status=interview").expect(400);
+  });
+
+  it("fails the complete export when its record limit is exceeded", async () => {
+    const owner = await prisma.user.findUniqueOrThrow({ where: { email: TEST_EMAIL } });
+    await prisma.jobApplication.createMany({ data: Array.from({ length: 1001 }, () => ({
+      userId: owner.id, company: "Export limit", position: "Engineer",
+    })) });
+    const response = await agent.get("/api/applications/export").expect(413);
+    expect(response.body.code).toBe("EXPORT_TOO_LARGE");
+    expect(response.body).not.toHaveProperty("applications");
+    const one = await prisma.jobApplication.findFirstOrThrow({ where: { userId: owner.id } });
+    await prisma.jobApplication.delete({ where: { id: one.id } });
+    const boundary = await agent.get("/api/applications/export").expect(200);
+    expect(boundary.body.applications).toHaveLength(1000);
+  });
+
+  it("fails the complete export when its byte limit is exceeded", async () => {
+    const owner = await prisma.user.findUniqueOrThrow({ where: { email: TEST_EMAIL } });
+    await prisma.jobApplication.createMany({ data: Array.from({ length: 6 }, () => ({
+      userId: owner.id, company: "Large export", position: "Engineer", notes: "界".repeat(350000),
+    })) });
+    const response = await agent.get("/api/applications/export").expect(413);
+    expect(response.body.code).toBe("EXPORT_TOO_LARGE");
+    expect(response.body).not.toHaveProperty("applications");
+  });
+
+  it("rate limits repeated export requests", async () => {
+    for (let index = 0; index < 5; index += 1) {
+      await agent.get("/api/applications/export").expect(200);
+    }
+    await agent.get("/api/applications/export").expect(429);
   });
 
   it("returns an empty application list", async () => {

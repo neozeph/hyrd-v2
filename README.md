@@ -12,6 +12,7 @@ See [verification checkpoints](docs/verification-checkpoints.md) for progress.
 
 - Registration, login, logout, and HTTP-only cookie sessions
 - User-owned applications and protected frontend routes
+- Private, versioned JSON application export from Settings
 - React dashboard, application views, and create/edit/detail drawer
 - Create, retrieve, update, and delete job applications
 - Search by company or position
@@ -286,6 +287,20 @@ Example:
 ```http
 GET /api/applications?status=interview&search=IBM&page=1&limit=10
 ```
+
+## Application data export
+
+In Settings, choose **Export applications (JSON)** to download all applications
+owned by the signed-in account, including notes and dates. This is an application
+data export, not a profile/authentication backup. An empty account downloads an empty array.
+No import/restore flow is implemented yet. Store the file privately.
+
+The authenticated `GET /api/applications/export` endpoint returns
+`{ schemaVersion: 1, exportedAt, applications }` with private/no-store attachment
+headers. It rejects query parameters. Beta limits are 1,000 records and 5 MiB of
+UTF-8 JSON, with five requests per IP per 15 minutes. Over-limit exports return
+413 and no partial document. Unauthenticated requests return 401 and throttled
+requests return 429. Batches are read within one repeatable-read transaction.
 
 ## Available Commands
 

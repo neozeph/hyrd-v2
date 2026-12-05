@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import {
+  applicationExportQuerySchema,
   applicationIdSchema,
   createApplicationSchema,
   updateApplicationSchema,
@@ -7,6 +8,7 @@ import {
 } from "./application.schema.js";
 
 import {
+  exportApplications,
   createApplication,
   deleteApplication,
   getApplicationsStats,
@@ -14,6 +16,20 @@ import {
   listApplications,
   updateApplication,
 } from "./application.service.js";
+
+export async function getApplicationsExport(request: Request, response: Response): Promise<void> {
+  response.set("Cache-Control", "private, no-store");
+  applicationExportQuerySchema.parse(request.query);
+  const document = await exportApplications(getAuthenticatedUserId(request));
+  if (document === undefined) {
+    response.status(413).json({
+      error: "Export exceeds the limit of 1,000 applications or 5 MiB. No partial file was created.",
+      code: "EXPORT_TOO_LARGE",
+    });
+    return;
+  }
+  response.attachment(`hyrd-applications-${document.exportedAt.slice(0, 10)}.json`).json(document);
+}
 
 function getAuthenticatedUserId(request: Request): string {
   const userId = request.authUser?.id;

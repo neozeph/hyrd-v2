@@ -6,6 +6,8 @@ const statusQuerySchema = z.enum(APPLICATION_STATUSES, {
   error: "Invalid application status",
 });
 
+export const applicationExportQuerySchema = z.object({}).strict();
+
 const jobUrlSchema = z
   .string()
   .url("Job URL must be valid")

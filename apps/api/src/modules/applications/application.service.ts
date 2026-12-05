@@ -1,4 +1,5 @@
 import {
+  getApplicationExport,
   addApplication,
   deleteApplicationById,
   getApplicationStats,
@@ -10,12 +11,17 @@ import {
 import type { ListApplicationsQuery } from "./application.schema.js";
 
 import type {
+  ApplicationExport,
   ApplicationListResult,
   ApplicationStats,
   CreateApplicationInput,
   JobApplication,
   UpdateApplicationInput,
 } from "./application.types.js";
+
+export async function exportApplications(userId: string): Promise<ApplicationExport | undefined> {
+  return getApplicationExport(userId);
+}
 
 export async function listApplications(
   userId: string,
