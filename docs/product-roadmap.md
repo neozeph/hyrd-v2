@@ -214,6 +214,10 @@ Deliver in order:
   is tracked in verification-checkpoints.md. Hosted migration and deployment remain pending.
 - M1.2: Save a manually pasted job-description snapshot and optional application
   deadline. Display the captured date and source URL. Do not fetch arbitrary URLs.
+  Implemented locally: bounded plain text, independent source URL, server-only capture
+  timestamp, date-only deadline, replace/clear, and export support. Long descriptions
+  are omitted from lists. Source references are user supplied, not verified. Migration,
+  commit, and hosted acceptance/deployment are tracked separately in checkpoints.
 - M1.3: Record status transitions with timestamps in the same database transaction
   as the status change. Keep ordinary notes separate from generated history.
 

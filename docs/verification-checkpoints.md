@@ -396,3 +396,41 @@ Manual commit, hosted migration, CI, deployment, and deployed acceptance remain
 pending. Commit the migration, API/web implementation, tests, and related docs as
 one coherent slice: `feat: add application follow-up planning`. No files were staged
 or committed by the agent. M1.2 job-description snapshots remain the next product task.
+
+## M1.2 job-description snapshots and deadlines: 2026-12-05
+
+- Started from clean `dev` at `1589472`. Added optional pasted plain text (20,000
+  Unicode code points), independent HTTP/HTTPS source (2,000 code points), server-only
+  capture time, and independent date-only application deadline. No page fetching,
+  HTML rendering, AI service, dependency change, or hosted write was introduced.
+- Text/source replacement updates the snapshot and capture time together. Unrelated
+  changes preserve snapshot metadata. Clearing description clears all three fields.
+  An additive database CHECK prevents incomplete snapshot metadata. Deadline clearing
+  is independent. Detail/export carry full text, while list queries omit that column.
+- Migration `20261205010000_add_job_description_snapshots` was guarded and applied
+  only to local hyrd_test. Existing rows retain null fields. Local development hyrd
+  and hosted databases were not migrated. Deployment order: confirmed-target migration,
+  API, then frontend. The user performs commits/deployment manually.
+- Schema regressions failed first on unrecognized fields. API cases failed with 400
+  instead of 201 after the offline Docker environment was restarted. Implemented
+  behavior passed persistence, server time, source independence, list omission,
+  export, clearing, invalid input, and foreign read/write/export checks.
+- Frontend parser regressions first failed because new fields were discarded and
+  malformed metadata accepted. They now preserve full snapshots and summaries and
+  reject invalid dates, timestamps, unsafe URLs, blank/oversized/null-byte text.
+- Browser regression failed first on missing Job description UI, then exposed a
+  prefilled textarea's implicit-label lookup problem during re-edit after refresh.
+  Explicit separate label/id fixed it without changing the test's selector or timeout.
+  The final journey observes literal HTML-looking text without DOM injection/external
+  requests, source/capture preservation, deadline, refresh, replacement, export, and clear.
+- Read-only review proposed a Unicode-length mismatch. Installed Zod 4.6.7 probes
+  and real API/database tests disproved it. The reviewer withdrew the finding after
+  checking the implementation. Added regressions at 20,000/20,001 description code
+  points and 2,000/2,001 source code points. No actionable review findings remain.
+- Final `npm run verify` exited 0: 130 API tests, 80 frontend tests, seven browser
+  journeys, type checks, lint, production builds, zero audit vulnerabilities, and diff checks.
+
+Only local results are established. Manual commit, hosted migration, CI, deployment,
+and deployed acceptance remain pending. Commit implementation, migration, tests, and
+related docs together: `feat: save job descriptions and application deadlines`.
+Next roadmap product slice is M1.3 transactional status history, not implemented here.

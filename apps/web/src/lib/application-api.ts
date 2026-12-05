@@ -24,6 +24,9 @@ export type ApplicationListParams = {
 };
 
 export type ApplicationFormInput = {
+  jobDescription?: string | null;
+  jobDescriptionSourceUrl?: string | null;
+  applicationDeadline?: string | null;
   nextAction?: string | null;
   followUpDate?: string | null;
   appliedAt?: string | null;
@@ -53,10 +56,28 @@ function isApplicationStatus(value: unknown): value is ApplicationStatus {
   return isString(value) && statusSet.has(value);
 }
 
+function isSnapshotSource(value: unknown): value is string {
+  if (!isString(value) || Array.from(value).length > 2000 || value.includes("\u0000")) return false;
+  try {
+    return ["https:", "http:"].includes(new URL(value).protocol);
+  } catch { return false; }
+}
+
+function isCaptureTime(value: unknown): value is string {
+  return isString(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+}
+
 export function parseApplication(value: unknown): JobApplication {
   if (!isRecord(value)) throw new Error("Invalid application response.");
 
   const { id, company, position, status, createdAt, updatedAt } = value;
+
+  if ((value.jobDescription !== undefined && (!isString(value.jobDescription) || !value.jobDescription.trim() || value.jobDescription.includes("\u0000") || Array.from(value.jobDescription).length > 20000 || !isCaptureTime(value.jobDescriptionCapturedAt))) ||
+    (value.jobDescriptionSourceUrl !== undefined && (!isSnapshotSource(value.jobDescriptionSourceUrl) || !isCaptureTime(value.jobDescriptionCapturedAt))) ||
+    (value.jobDescriptionCapturedAt !== undefined && !isCaptureTime(value.jobDescriptionCapturedAt)) ||
+    (value.applicationDeadline !== undefined && (!isString(value.applicationDeadline) || !isCalendarDate(value.applicationDeadline)))) {
+    throw new Error("Invalid application snapshot response.");
+  }
 
   if ((value.followUpDate !== undefined && (!isString(value.followUpDate) || !isCalendarDate(value.followUpDate))) ||
     (value.nextAction !== undefined && (!isString(value.nextAction) || !value.nextAction.trim() || Array.from(value.nextAction).length > 200))) {
@@ -81,6 +102,10 @@ export function parseApplication(value: unknown): JobApplication {
     status,
     createdAt,
     updatedAt,
+    ...(isString(value.jobDescription) ? { jobDescription: value.jobDescription } : {}),
+    ...(isString(value.jobDescriptionSourceUrl) ? { jobDescriptionSourceUrl: value.jobDescriptionSourceUrl } : {}),
+    ...(isString(value.jobDescriptionCapturedAt) ? { jobDescriptionCapturedAt: value.jobDescriptionCapturedAt } : {}),
+    ...(isString(value.applicationDeadline) ? { applicationDeadline: value.applicationDeadline } : {}),
     ...(isString(value.nextAction) ? { nextAction: value.nextAction } : {}),
     ...(isString(value.followUpDate) ? { followUpDate: value.followUpDate } : {}),
     ...(isString(value.location) ? { location: value.location } : {}),

@@ -14,6 +14,7 @@ See [verification checkpoints](docs/verification-checkpoints.md) for progress.
 - User-owned applications and protected frontend routes
 - Private, versioned JSON application export from Settings
 - Optional next actions and calendar-date follow-ups, with a paginated due/overdue dashboard queue
+- Saved plain-text job descriptions with source/capture metadata and optional date-only deadlines
 - Account deletion with current-password verification and typed confirmation
 - React dashboard, application views, and create/edit/detail drawer
 - Create, retrieve, update, and delete job applications
@@ -317,6 +318,31 @@ development/test databases. For hosted deployment, first confirm the intended
 database, then use `prisma migrate deploy` with that environment's configuration.
 Deploy the API before the frontend. This task migrated only local `hyrd_test`.
 Do not run automated test suites against a hosted database.
+
+## Saved job descriptions and deadlines
+
+Create or edit an application to paste a job description (up to 20,000 Unicode
+code points), an optional description source URL (HTTP/HTTPS, up to 2,000 code
+points), and an independent application deadline. HYRD stores one current copy,
+preserves whitespace, and renders it as text. It does not fetch or verify the source.
+The timestamp records when the text was saved, not when the employer posted it.
+
+Changing description or source replaces the snapshot and records a new server
+capture time. Editing the application's Job URL or unrelated fields preserves the
+snapshot's source/time. **Clear saved description**, then **Save changes**, removes
+text, source, and capture time together. Clearing the deadline is independent.
+Deadline dates use `YYYY-MM-DD` without implying a closing time or sending reminders.
+
+API fields: `jobDescription`, `jobDescriptionSourceUrl`, `applicationDeadline`, and
+read-only `jobDescriptionCapturedAt`. A source change must include description text.
+Replacing text without a source clears the previous source. PATCH null clears a
+field, while omission preserves it. Full descriptions appear in detail/export,
+not list responses. Existing 100 KB request and 5 MiB export limits still apply.
+
+Migration `20261205010000_add_job_description_snapshots` adds nullable columns and
+a snapshot-consistency check. Apply migrations to the confirmed target database
+**before the new API starts**, then deploy the frontend. This task applied the
+migration only to local `hyrd_test`, not development or hosted databases.
 
 ## Account deletion
 

@@ -157,6 +157,66 @@ test.describe("follow-up planning", () => {
   });
 });
 
+test("saves a literal job description with independent source, capture time, deadline, export, and clear", async ({ page, account }) => {
+  await register(page, account);
+  const description = '  Role requirements\n\n<img id="snapshot-injected" src="https://example.com/should-not-load">\n<script>literal</script>  ';
+  await page.getByRole("button", { name: "Add application", exact: true }).first().click();
+  await page.getByLabel("Position", { exact: true }).fill("Snapshot Engineer");
+  await page.getByLabel("Company", { exact: true }).fill("Fictional Snapshot Company");
+  await page.getByLabel("Job URL", { exact: true }).fill("https://example.com/current");
+  await page.getByLabel("Job description", { exact: true }).fill(description);
+  await page.getByLabel("Description source URL", { exact: true }).fill("https://example.com/original");
+  await page.getByLabel("Application deadline", { exact: true }).fill("2028-02-29");
+  await page.getByRole("dialog").getByRole("button", { name: "Add application", exact: true }).click();
+  await expectCount(page, "Total applications", 1);
+  await page.getByRole("button", { name: "View Details", exact: true }).click();
+  const snapshot = page.getByRole("region", { name: "Saved job description" });
+  await expect(snapshot).toBeVisible();
+  expect(await snapshot.locator("pre").textContent()).toBe(description);
+  expect(await page.locator("#snapshot-injected").count()).toBe(0);
+  const captured = await snapshot.locator("time").getAttribute("datetime");
+  expect(Number.isFinite(Date.parse(captured!))).toBe(true);
+  await expect(snapshot.getByRole("link", { name: "https://example.com/original", exact: true })).toHaveAttribute("href", "https://example.com/original");
+  await expect(page.getByRole("dialog").getByText("2028-02-29", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Job URL", { exact: true }).fill("https://example.com/current-changed");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Application details", exact: true })).toBeVisible();
+  await expect(snapshot.locator("time")).toHaveAttribute("datetime", captured!);
+  await expect(snapshot.getByRole("link", { name: "https://example.com/original", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Close application modal", exact: true }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "View Details", exact: true }).click();
+  expect(await snapshot.locator("pre").textContent()).toBe(description);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Job description", { exact: true }).fill("Replacement description\nSecond line");
+  await page.getByLabel("Description source URL", { exact: true }).fill("https://example.com/replacement");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Application details", exact: true })).toBeVisible();
+  const replacementCapture = await snapshot.locator("time").getAttribute("datetime");
+  expect(Date.parse(replacementCapture!)).toBeGreaterThan(Date.parse(captured!));
+  await page.getByRole("button", { name: "Close application modal", exact: true }).click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const started = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export applications (JSON)", exact: true }).click();
+  const exported = JSON.parse(await readFile((await (await started).path())!, "utf8"));
+  expect(exported.applications[0]).toMatchObject({ jobDescription: "Replacement description\nSecond line", jobDescriptionSourceUrl: "https://example.com/replacement", jobDescriptionCapturedAt: replacementCapture, applicationDeadline: "2028-02-29" });
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await page.getByRole("button", { name: "View Details", exact: true }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Clear saved description", exact: true }).click();
+  await page.getByLabel("Application deadline", { exact: true }).fill("");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Application details", exact: true })).toBeVisible();
+  await expect(snapshot).not.toBeVisible();
+  const owner = await prisma.user.findUniqueOrThrow({ where: { email: account.email } });
+  const saved = await prisma.jobApplication.findFirstOrThrow({ where: { userId: owner.id } });
+  expect(saved.jobDescription).toBeNull();
+  expect(saved.jobDescriptionSourceUrl).toBeNull();
+  expect(saved.jobDescriptionCapturedAt).toBeNull();
+  expect(saved.applicationDeadline).toBeNull();
+});
+
 test("keeps registration and the beta notice reachable on narrow and short screens", async ({ page }) => {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 500 }]) {
     await page.setViewportSize(viewport);
