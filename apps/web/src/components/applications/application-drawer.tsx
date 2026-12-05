@@ -19,10 +19,13 @@ import { applicationStatuses } from "../../types/application";
 import { SignatureButton } from "../public/signature-cta";
 import { Icon } from "../ui/icons";
 import { StatusLabel } from "./status-label";
+import { isCalendarDate } from "../../lib/follow-up-dates";
 
 type DrawerMode = "create" | "view" | "edit" | "delete";
 
 type FormState = {
+  nextAction: string;
+  followUpDate: string;
   appliedDate: string;
   company: string;
   jobUrl: string;
@@ -33,6 +36,8 @@ type FormState = {
 };
 
 const emptyForm: FormState = {
+  nextAction: "",
+  followUpDate: "",
   appliedDate: "",
   company: "",
   jobUrl: "",
@@ -50,6 +55,8 @@ const labelClass = "block text-sm font-medium text-hyrd-text";
 
 function formFromApplication(application: JobApplication): FormState {
   return {
+    nextAction: application.nextAction ?? "",
+    followUpDate: application.followUpDate ?? "",
     appliedDate: apiDateTimeToDateInput(application.appliedAt),
     company: application.company,
     jobUrl: application.jobUrl ?? "",
@@ -67,6 +74,8 @@ function optionalValue(value: string) {
 
 function createPayload(form: FormState): ApplicationFormInput {
   return {
+    ...(optionalValue(form.nextAction) ? { nextAction: optionalValue(form.nextAction) } : {}),
+    ...(form.followUpDate ? { followUpDate: form.followUpDate } : {}),
     company: form.company.trim(),
     position: form.position.trim(),
     status: form.status,
@@ -85,6 +94,8 @@ function updatePayload(
 ): Partial<ApplicationFormInput> {
   const originalForm = formFromApplication(original);
   const payload: Partial<ApplicationFormInput> = {};
+  if (form.nextAction !== originalForm.nextAction) payload.nextAction = optionalValue(form.nextAction) ?? null;
+  if (form.followUpDate !== originalForm.followUpDate) payload.followUpDate = form.followUpDate || null;
 
   if (form.company.trim() !== originalForm.company) payload.company = form.company.trim();
   if (form.position.trim() !== originalForm.position) {
@@ -108,6 +119,8 @@ function updatePayload(
 }
 
 function validateForm(form: FormState) {
+  if (Array.from(form.nextAction.trim()).length > 200) return "Next action must contain at most 200 characters.";
+  if (form.followUpDate && !isCalendarDate(form.followUpDate)) return "Follow-up date must be a valid calendar date.";
   if (!form.position.trim()) return "Position is required.";
   if (!form.company.trim()) return "Company is required.";
   if (form.jobUrl.trim()) {
@@ -141,6 +154,7 @@ type ApplicationDrawerProps = {
   isOpen: boolean;
   onClose: () => void;
   onExpiredSession: () => void;
+  onRestoreFocus?: () => void;
 };
 
 export function ApplicationDrawer({
@@ -149,6 +163,7 @@ export function ApplicationDrawer({
   isOpen,
   onClose,
   onExpiredSession,
+  onRestoreFocus,
 }: ApplicationDrawerProps) {
   const [mode, setMode] = useState<DrawerMode>(initialMode);
   const [form, setForm] = useState<FormState>(
@@ -173,11 +188,13 @@ export function ApplicationDrawer({
     window.setTimeout(() => closeButtonRef.current?.focus(), 0);
 
     return () => {
-      if (previousFocus instanceof HTMLElement) {
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
         previousFocus.focus();
+      } else {
+        onRestoreFocus?.();
       }
     };
-  }, [isOpen]);
+  }, [isOpen, onRestoreFocus]);
 
   const authError =
     detailQuery.error instanceof ApiError && detailQuery.error.status === 401
@@ -355,6 +372,26 @@ export function ApplicationDrawer({
           />
         </label>
       </div>
+      <fieldset className="space-y-3 border border-hyrd-border p-3" disabled={isPending}>
+        <legend className="px-1 text-sm font-semibold text-hyrd-navy">Follow-up plan (optional)</legend>
+        <label className={labelClass}>
+          Next action
+          <input className={fieldClass} maxLength={200} value={form.nextAction}
+            onChange={(event) => setField("nextAction", event.target.value)} />
+        </label>
+        <label className={labelClass}>
+          Follow-up date
+          <input className={fieldClass} type="date" min="0001-01-01" max="9999-12-31" value={form.followUpDate}
+            onChange={(event) => setField("followUpDate", event.target.value)} />
+        </label>
+        <p className="text-xs leading-5 text-hyrd-muted">Set a date to show this plan on your dashboard. Due dates use your device's date. No email reminders are sent.</p>
+        <button type="button" disabled={isPending || (!form.followUpDate && !form.nextAction)}
+          className="border border-hyrd-border px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-hyrd-gold disabled:opacity-50"
+          onClick={() => { setForm((current) => ({ ...current, nextAction: "", followUpDate: "" })); }}>
+          Clear follow-up
+        </button>
+        <p className="text-xs text-hyrd-muted">{mode === "create" ? "Create the application to save this plan." : "Save changes to apply a reschedule or clear."}</p>
+      </fieldset>
       <label className={labelClass}>
         Notes
         <textarea
@@ -509,6 +546,8 @@ export function ApplicationDrawer({
                     )
                   }
                 />
+                <DetailRow label="Next action" value={application.nextAction ?? "Not set"} />
+                <DetailRow label="Follow-up date" value={application.followUpDate ?? "Not set"} />
                 <DetailRow label="Notes" value={application.notes ?? "Not set"} />
               </dl>
             </div>

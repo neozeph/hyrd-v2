@@ -12,6 +12,8 @@ export const APPLICATION_STATUSES = [
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
 export interface UpdateApplicationInput {
+  nextAction?: string | null | undefined;
+  followUpDate?: string | null | undefined;
   company?: string | undefined;
   position?: string | undefined;
   status?: ApplicationStatus | undefined;
@@ -22,6 +24,8 @@ export interface UpdateApplicationInput {
 }
 
 export interface JobApplication {
+  nextAction?: string | undefined;
+  followUpDate?: string | undefined;
   id: string;
   company: string;
   position: string;
@@ -35,6 +39,8 @@ export interface JobApplication {
 }
 
 export interface CreateApplicationInput {
+  nextAction?: string | undefined;
+  followUpDate?: string | undefined;
   company: string;
   position: string;
   status?: ApplicationStatus | undefined;

@@ -356,3 +356,43 @@ No API behavior, database schema, dependency, or hosted data changes. API test s
 were not rerun for this frontend/copy change. Manual commit and deployment remain
 pending. Suggested single commit for this related slice, including the prior draft-page
 updates: `feat: disclose beta recovery limitations before registration`.
+
+## M1.1 follow-up planning: 2026-12-05
+
+- Started from clean `dev` at `1e49aec`. The user reports the previous slice deployed.
+  That report is not an independently observed hosted browser result.
+- Added independent optional nextAction (trimmed, 1–200 characters) and followUpDate
+  (calendar YYYY-MM-DD, years 0001–9999) through existing application CRUD and export.
+  Omitted updates preserve values. Null clears each field. The drawer's Clear follow-up
+  prepares both fields for clearing, then requires Save changes.
+- Dashboard queue filters the authenticated owner's complete dataset before pagination,
+  includes due-today and overdue dates across all statuses, and sorts by date/id.
+  Browser-local today refreshes every 30 seconds and on focus/visibility events.
+  No email/background reminder service or new dependency was added.
+- The nullable-column/index migration was guarded and applied only to local hyrd_test.
+  Development hyrd and hosted databases were not migrated. Deployment must apply
+  `20261205000000_add_application_follow_ups` before starting the new API, then deploy web.
+- API regressions failed first on unrecognized fields and 400 instead of 201.
+  They now cover valid/invalid calendar dates, bounds, persistence, clear/preserve,
+  export, due filtering before pagination, and cross-user read/write rejection.
+- Browser regression failed first on absent Follow-ups UI. It now advances a Los
+  Angeles clock through future/today/overdue, reschedules, refreshes, exports, clears,
+  and observes the database result after the saved detail view confirms completion.
+- A pagination regression caught controls disappearing while the next page loaded.
+  Controls now remain mounted with pending actions disabled. The suite also covers
+  returning from an emptied last page, empty/loading/error/retry, expired-session
+  callback, and malformed follow-up responses. Frontend response mocks do not prove
+  deployed behavior.
+- Independent review caught misplaced OpenAPI query docs and a disconnected drawer
+  opener after rescheduling. Both were fixed. A browser regression first failed on
+  lost focus, then passed with a stable queue focus fallback. Follow-up review found
+  no concrete remaining findings.
+- First full verification exposed a new browser test reading the DB before Save
+  completed. Added an observable saved-view wait, preserving the database assertions.
+- Final `npm run verify` exited 0: 124 API tests, 69 frontend tests, six local browser
+  journeys, type checks, lint, builds, zero dependency vulnerabilities, and diff checks.
+
+Manual commit, hosted migration, CI, deployment, and deployed acceptance remain
+pending. Commit the migration, API/web implementation, tests, and related docs as
+one coherent slice: `feat: add application follow-up planning`. No files were staged
+or committed by the agent. M1.2 job-description snapshots remain the next product task.

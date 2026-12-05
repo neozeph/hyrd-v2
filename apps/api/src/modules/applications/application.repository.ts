@@ -34,6 +34,7 @@ export async function getApplicationExport(userId: string): Promise<ApplicationE
           id: true, company: true, position: true, status: true,
           location: true, jobUrl: true, notes: true, appliedAt: true,
           createdAt: true, updatedAt: true,
+          nextAction: true, followUpDate: true,
         },
       });
       for (const record of records) {
@@ -56,6 +57,8 @@ export async function getAllApplications(
 
   const where: Prisma.JobApplicationWhereInput = {
     userId,
+    ...(query.followUp === "due" && query.today !== undefined
+      ? { followUpDate: { lte: new Date(`${query.today}T00:00:00.000Z`) } } : {}),
 
     ...(status !== undefined
       ? {
@@ -90,6 +93,9 @@ export async function getAllApplications(
   let orderBy: Prisma.JobApplicationOrderByWithRelationInput;
 
   switch (sortBy) {
+    case "followUpDate":
+      orderBy = { followUpDate: { sort: sortOrder, nulls: "last" } };
+      break;
     case "company":
       orderBy = {
         company: sortOrder,
@@ -117,7 +123,7 @@ export async function getAllApplications(
   const [records, total] = await prisma.$transaction([
     prisma.jobApplication.findMany({
       where,
-      orderBy,
+      orderBy: [orderBy, { id: "asc" }],
       skip: (page - 1) * limit,
       take: limit,
     }),
@@ -189,6 +195,8 @@ export async function addApplication(
       company: input.company,
       position: input.position,
       status: input.status ?? "saved",
+      ...(input.nextAction !== undefined ? { nextAction: input.nextAction } : {}),
+      ...(input.followUpDate !== undefined ? { followUpDate: new Date(`${input.followUpDate}T00:00:00.000Z`) } : {}),
 
       ...(input.location !== undefined ? { location: input.location } : {}),
 
@@ -232,6 +240,8 @@ export async function updateApplicationById(
 
     data: {
       ...(updates.company !== undefined ? { company: updates.company } : {}),
+      ...(updates.nextAction !== undefined ? { nextAction: updates.nextAction } : {}),
+      ...(updates.followUpDate !== undefined ? { followUpDate: updates.followUpDate === null ? null : new Date(`${updates.followUpDate}T00:00:00.000Z`) } : {}),
 
       ...(updates.position !== undefined ? { position: updates.position } : {}),
 

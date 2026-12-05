@@ -92,6 +92,8 @@ export const openApiDocument = {
         summary: "List job applications",
 
         parameters: [
+          { name: "followUp", in: "query", description: "Use due together with today to include dated follow-ups on or before the supplied calendar day, across all statuses.", schema: { type: "string", enum: ["due"] } },
+          { name: "today", in: "query", description: "Device-local YYYY-MM-DD, years 0001–9999. Required with followUp=due, rejected without it.", schema: { type: "string", format: "date" } },
           {
             name: "status",
             in: "query",
@@ -124,7 +126,7 @@ export const openApiDocument = {
             in: "query",
             schema: {
               type: "string",
-              enum: ["createdAt", "updatedAt", "appliedAt", "company"],
+              enum: ["createdAt", "updatedAt", "appliedAt", "company", "followUpDate"],
               default: "createdAt",
             },
           },
@@ -498,6 +500,8 @@ export const openApiDocument = {
           notes: {
             type: "string",
           },
+          nextAction: { type: "string", minLength: 1, maxLength: 200 },
+          followUpDate: { type: "string", format: "date", description: "Calendar date YYYY-MM-DD, years 0001–9999. No timezone conversion." },
 
           appliedAt: {
             type: "string",
@@ -551,6 +555,8 @@ export const openApiDocument = {
           notes: {
             type: "string",
           },
+          nextAction: { type: "string", minLength: 1, maxLength: 200 },
+          followUpDate: { type: "string", format: "date", description: "Calendar date YYYY-MM-DD, years 0001–9999. No timezone conversion." },
 
           appliedAt: {
             type: "string",
@@ -589,6 +595,8 @@ export const openApiDocument = {
             oneOf: [{ type: "string", format: "uri" }, { type: "null" }],
           },
 
+          nextAction: { type: "string", nullable: true, minLength: 1, maxLength: 200 },
+          followUpDate: { type: "string", format: "date", nullable: true, description: "Send null to clear. Omit to preserve." },
           notes: {
             nullable: true,
             oneOf: [{ type: "string" }, { type: "null" }],

@@ -7,11 +7,14 @@ import type {
 } from "../types/application";
 import { applicationStatuses } from "../types/application";
 import { apiRequest } from "./api-client";
+import { isCalendarDate } from "./follow-up-dates";
 
-export type ApplicationSortBy = "createdAt" | "updatedAt" | "appliedAt" | "company";
+export type ApplicationSortBy = "createdAt" | "updatedAt" | "appliedAt" | "company" | "followUpDate";
 export type SortOrder = "asc" | "desc";
 
 export type ApplicationListParams = {
+  followUp?: "due";
+  today?: string;
   limit?: number;
   page?: number;
   search?: string;
@@ -21,6 +24,8 @@ export type ApplicationListParams = {
 };
 
 export type ApplicationFormInput = {
+  nextAction?: string | null;
+  followUpDate?: string | null;
   appliedAt?: string | null;
   company: string;
   jobUrl?: string | null;
@@ -53,6 +58,11 @@ export function parseApplication(value: unknown): JobApplication {
 
   const { id, company, position, status, createdAt, updatedAt } = value;
 
+  if ((value.followUpDate !== undefined && (!isString(value.followUpDate) || !isCalendarDate(value.followUpDate))) ||
+    (value.nextAction !== undefined && (!isString(value.nextAction) || !value.nextAction.trim() || Array.from(value.nextAction).length > 200))) {
+    throw new Error("Invalid application follow-up response.");
+  }
+
   if (
     !isString(id) ||
     !isString(company) ||
@@ -71,6 +81,8 @@ export function parseApplication(value: unknown): JobApplication {
     status,
     createdAt,
     updatedAt,
+    ...(isString(value.nextAction) ? { nextAction: value.nextAction } : {}),
+    ...(isString(value.followUpDate) ? { followUpDate: value.followUpDate } : {}),
     ...(isString(value.location) ? { location: value.location } : {}),
     ...(isString(value.jobUrl) ? { jobUrl: value.jobUrl } : {}),
     ...(isString(value.notes) ? { notes: value.notes } : {}),
@@ -143,6 +155,8 @@ function parseStats(value: unknown): ApplicationStats {
 
 function toSearchParams(params: ApplicationListParams): string {
   const searchParams = new URLSearchParams();
+  if (params.followUp !== undefined) searchParams.set("followUp", params.followUp);
+  if (params.today !== undefined) searchParams.set("today", params.today);
 
   if (Array.isArray(params.status)) {
     for (const status of params.status) {

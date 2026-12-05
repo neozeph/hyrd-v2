@@ -13,6 +13,7 @@ See [verification checkpoints](docs/verification-checkpoints.md) for progress.
 - Registration, login, logout, and HTTP-only cookie sessions
 - User-owned applications and protected frontend routes
 - Private, versioned JSON application export from Settings
+- Optional next actions and calendar-date follow-ups, with a paginated due/overdue dashboard queue
 - Account deletion with current-password verification and typed confirmation
 - React dashboard, application views, and create/edit/detail drawer
 - Create, retrieve, update, and delete job applications
@@ -278,7 +279,9 @@ whether a deployment target should receive traffic.
 | ----------- | -------------------------------------- | ----------- |
 | `status`    | Filter by application status           | None        |
 | `search`    | Search company or position             | None        |
-| `sortBy`    | `createdAt`, `appliedAt`, or `company` | `createdAt` |
+| `sortBy`    | `createdAt`, `updatedAt`, `appliedAt`, `company`, or `followUpDate` | `createdAt` |
+| `followUp`  | `due`, together with `today`, includes dated follow-ups on or before today | None |
+| `today`     | Device-local `YYYY-MM-DD`, required only with `followUp=due` | None |
 | `sortOrder` | `asc` or `desc`                        | `desc`      |
 | `page`      | Requested page                         | `1`         |
 | `limit`     | Results per page, maximum 100          | `20`        |
@@ -288,6 +291,32 @@ Example:
 ```http
 GET /api/applications?status=interview&search=IBM&page=1&limit=10
 ```
+
+## Follow-up planning
+
+Create or edit an application to set an optional next action (up to 200 characters)
+and follow-up calendar date. A date is needed to appear in the dashboard queue.
+The queue includes due-today and overdue items across all application statuses,
+oldest date first, with five per page. Use **Manage follow-up**, **Edit**, change
+the date or **Clear follow-up**, then **Save changes**. Clearing removes both fields.
+The fields are independent, so clearing only the date preserves an undated action.
+
+Dates stay `YYYY-MM-DD` without timezone conversion. The device's local date defines
+today, refreshed within 30 seconds while active and on focus/visibility changes.
+No email or background reminders are sent. Exports include both fields when present.
+API PATCH accepts null to clear a field and preserves omitted fields.
+
+```http
+GET /api/applications?followUp=due&today=2026-12-05&sortBy=followUpDate&sortOrder=asc&page=1&limit=5
+```
+
+Deployment requires migration `20261205000000_add_application_follow_ups` **before
+the new API starts**. It adds nullable columns and an owner/date index without
+removing existing records. Use the existing migration commands in setup for local
+development/test databases. For hosted deployment, first confirm the intended
+database, then use `prisma migrate deploy` with that environment's configuration.
+Deploy the API before the frontend. This task migrated only local `hyrd_test`.
+Do not run automated test suites against a hosted database.
 
 ## Account deletion
 

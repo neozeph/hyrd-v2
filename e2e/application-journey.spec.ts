@@ -106,6 +106,57 @@ test("registers, persists CRUD, refreshes dashboard counts, and logs in/out", as
   await expectCount(page, "Interviews", 0);
 });
 
+test.describe("follow-up planning", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+  test("plans, becomes due at local midnight, reschedules, persists, exports, and clears a follow-up", async ({ page, account }) => {
+    await page.clock.install({ time: new Date("2026-12-06T07:59:30.000Z") });
+    await register(page, account);
+    const queue = page.getByRole("region", { name: "Follow-ups" });
+    await expect(queue.getByText("No follow-ups due.", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Add application", exact: true }).first().click();
+    await page.getByLabel("Position", { exact: true }).fill("Follow-up Engineer");
+    await page.getByLabel("Company", { exact: true }).fill("Fictional Follow-up Company");
+    await page.getByLabel("Next action", { exact: true }).fill("Email the recruiter");
+    await page.getByLabel("Follow-up date", { exact: true }).fill("2026-12-06");
+    await page.getByRole("dialog").getByRole("button", { name: "Add application", exact: true }).click();
+    await expectCount(page, "Total applications", 1);
+    await expect(queue.getByText("No follow-ups due.", { exact: true })).toBeVisible();
+    await page.clock.fastForward(65_000);
+    await expect(queue.getByText("Email the recruiter", { exact: true })).toBeVisible();
+    await expect(queue.getByText("Due today", { exact: true })).toBeVisible();
+    await page.clock.fastForward(24 * 60 * 60 * 1000);
+    await expect(queue.getByText("Overdue", { exact: true })).toBeVisible();
+    await queue.getByRole("button", { name: "Manage follow-up for Fictional Follow-up Company" }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByLabel("Follow-up date", { exact: true }).fill("2026-12-10");
+    await page.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Application details", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Close application modal", exact: true }).click();
+    await expect(queue).toBeFocused();
+    await expect(queue.getByText("No follow-ups due.", { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(queue.getByText("No follow-ups due.", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "View Details", exact: true }).click();
+    await expect(page.getByRole("dialog").getByText("2026-12-10", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Close application modal", exact: true }).click();
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
+    const started = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export applications (JSON)", exact: true }).click();
+    const exported = JSON.parse(await readFile((await (await started).path())!, "utf8"));
+    expect(exported.applications[0]).toMatchObject({ nextAction: "Email the recruiter", followUpDate: "2026-12-10" });
+    await page.getByRole("link", { name: "Overview", exact: true }).click();
+    await page.getByRole("button", { name: "View Details", exact: true }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("button", { name: "Clear follow-up", exact: true }).click();
+    await page.getByRole("button", { name: "Save changes", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Application details", exact: true })).toBeVisible();
+    const owner = await prisma.user.findUniqueOrThrow({ where: { email: account.email } });
+    const application = await prisma.jobApplication.findFirstOrThrow({ where: { userId: owner.id } });
+    expect(application.followUpDate).toBeNull();
+    expect(application.nextAction).toBeNull();
+  });
+});
+
 test("keeps registration and the beta notice reachable on narrow and short screens", async ({ page }) => {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 500 }]) {
     await page.setViewportSize(viewport);

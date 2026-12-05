@@ -6,6 +6,10 @@ const statusQuerySchema = z.enum(APPLICATION_STATUSES, {
   error: "Invalid application status",
 });
 
+const calendarDateSchema = z.iso.date("Enter a valid date as YYYY-MM-DD")
+  .refine((value) => !value.startsWith("0000-"), "Year must be between 0001 and 9999");
+const nextActionSchema = z.string().trim().min(1, "Next action cannot be empty").max(200, "Next action must contain at most 200 characters");
+
 export const applicationExportQuerySchema = z.object({}).strict();
 
 const jobUrlSchema = z
@@ -41,6 +45,8 @@ export const createApplicationSchema = z
     location: z.string().trim().min(1).max(200, "Location must contain at most 200 characters").optional(),
     jobUrl: jobUrlSchema.optional(),
     notes: z.string().trim().optional(),
+    nextAction: nextActionSchema.optional(),
+    followUpDate: calendarDateSchema.optional(),
     appliedAt: z.string().datetime("Applied date must be valid").optional(),
   })
   .strict();
@@ -65,6 +71,8 @@ export const updateApplicationSchema = createApplicationSchema
     location: z.string().trim().min(1).max(200, "Location must contain at most 200 characters").nullable().optional(),
     jobUrl: jobUrlSchema.nullable().optional(),
     notes: z.string().trim().nullable().optional(),
+    nextAction: nextActionSchema.nullable().optional(),
+    followUpDate: calendarDateSchema.nullable().optional(),
     appliedAt: z
       .string()
       .datetime("Applied date must be valid")
@@ -89,7 +97,7 @@ export const listApplicationsQuerySchema = z
       .optional(),
 
     sortBy: z
-      .enum(["createdAt", "updatedAt", "appliedAt", "company"])
+      .enum(["createdAt", "updatedAt", "appliedAt", "company", "followUpDate"])
       .default("createdAt"),
 
     sortOrder: z.enum(["asc", "desc"]).default("desc"),
@@ -97,7 +105,12 @@ export const listApplicationsQuerySchema = z
     page: z.coerce.number().int().min(1).default(1),
 
     limit: z.coerce.number().int().min(1).max(100).default(20),
+    followUp: z.literal("due").optional(),
+    today: calendarDateSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine((input) => (input.followUp === undefined) === (input.today === undefined), {
+    message: "Due follow-ups require both followUp=due and today's calendar date",
+  });
 
 export type ListApplicationsQuery = z.infer<typeof listApplicationsQuerySchema>;

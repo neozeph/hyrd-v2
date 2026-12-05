@@ -10,6 +10,8 @@ export function toJobApplication(record: Omit<PrismaJobApplication, "userId">): 
     status: record.status,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
+    ...(record.nextAction !== null ? { nextAction: record.nextAction } : {}),
+    ...(record.followUpDate !== null ? { followUpDate: record.followUpDate.toISOString().slice(0, 10) } : {}),
 
     ...(record.location !== null ? { location: record.location } : {}),
 

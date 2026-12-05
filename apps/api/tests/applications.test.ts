@@ -141,6 +141,49 @@ describe("Applications API", () => {
     } finally { await prisma.user.deleteMany({ where: { id: owner.id } }); }
   });
 
+  it("persists, exports, reschedules, and clears follow-up fields without changing other fields", async () => {
+    const created = await agent.post("/api/applications").send({
+      company: "Follow-up fixture", position: "Engineer", nextAction: "Email recruiter", followUpDate: "2026-12-05",
+    }).expect(201);
+    const id = created.body.id as string;
+    expect(created.body).toMatchObject({ nextAction: "Email recruiter", followUpDate: "2026-12-05" });
+    await agent.patch(`/api/applications/${id}`).send({ notes: "Preserve follow-up" }).expect(200);
+    expect((await agent.get(`/api/applications/${id}`).expect(200)).body)
+      .toMatchObject({ nextAction: "Email recruiter", followUpDate: "2026-12-05" });
+    expect((await agent.get("/api/applications/export").expect(200)).body.applications)
+      .toContainEqual(expect.objectContaining({ id, nextAction: "Email recruiter", followUpDate: "2026-12-05" }));
+    const moved = await agent.patch(`/api/applications/${id}`).send({ followUpDate: "2026-12-10" }).expect(200);
+    expect(moved.body).toMatchObject({ nextAction: "Email recruiter", followUpDate: "2026-12-10" });
+    const cleared = await agent.patch(`/api/applications/${id}`).send({ nextAction: null, followUpDate: null }).expect(200);
+    expect(cleared.body).not.toHaveProperty("nextAction");
+    expect(cleared.body).not.toHaveProperty("followUpDate");
+    expect(cleared.body.notes).toBe("Preserve follow-up");
+  });
+
+  it("filters the complete owned due queue before pagination and excludes future/undated items", async () => {
+    const foreign = await deletionAccount();
+    try {
+      const yesterday = await agent.post("/api/applications").send({ company: "Yesterday", position: "Engineer", followUpDate: "2026-12-04" }).expect(201);
+      const today = await agent.post("/api/applications").send({ company: "Today", position: "Engineer", followUpDate: "2026-12-05" }).expect(201);
+      await agent.post("/api/applications").send({ company: "Future", position: "Engineer", followUpDate: "2026-12-06" }).expect(201);
+      await agent.post("/api/applications").send({ company: "Undated", position: "Engineer" }).expect(201);
+      await foreign.client.post("/api/applications").set("X-CSRF-Token", foreign.token)
+        .send({ company: "Hidden", position: "Engineer", followUpDate: "2026-12-01" }).expect(201);
+      const query = "/api/applications?followUp=due&today=2026-12-05&sortBy=followUpDate&sortOrder=asc&limit=1";
+      const first = await agent.get(query).expect(200);
+      expect(first.body.pagination).toMatchObject({ total: 2, totalPages: 2 });
+      expect(first.body.data.map((item: { id: string }) => item.id)).toEqual([yesterday.body.id]);
+      expect((await agent.get(`${query}&page=2`).expect(200)).body.data.map((item: { id: string }) => item.id)).toEqual([today.body.id]);
+      await foreign.client.get(`/api/applications/${today.body.id}`).expect(404);
+      await foreign.client.patch(`/api/applications/${today.body.id}`).set("X-CSRF-Token", foreign.token)
+        .send({ nextAction: "Foreign write", followUpDate: null }).expect(404);
+      expect((await agent.get(`/api/applications/${today.body.id}`).expect(200)).body.followUpDate).toBe("2026-12-05");
+      for (const invalid of ["followUp=due", "today=2026-12-05", "followUp=due&today=2026-02-29", "followUp=due&today=2026-12-05&userId=foreign"]) {
+        await agent.get(`/api/applications?${invalid}`).expect(400);
+      }
+    } finally { await prisma.user.deleteMany({ where: { id: foreign.id } }); }
+  });
+
   it("rejects unauthenticated requests", async () => {
     const response = await request(app).get("/api/applications");
 
