@@ -6,6 +6,7 @@ import { SignatureButton } from "../components/public/signature-cta";
 import { formatApplicationDate } from "../lib/application-dates";
 import { getApplicationsExportRequest } from "../lib/application-api";
 import { ApiError } from "../lib/api-error";
+import { AccountDeletion } from "../components/account-deletion";
 
 function ReadOnlyField({
   label,
@@ -121,6 +122,7 @@ export function SettingsPage() {
             {exportError !== null ? <p role="alert" className="mt-3 text-sm text-rose-700">{exportError}</p> : null}
             <p role="status" className="mt-3 text-sm text-hyrd-muted">{exportNotice}</p>
           </section>
+          <AccountDeletion key={user?.id} disabled={isExporting} />
         </div>
       </main>
     </AppShell>

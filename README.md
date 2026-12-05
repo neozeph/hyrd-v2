@@ -13,6 +13,7 @@ See [verification checkpoints](docs/verification-checkpoints.md) for progress.
 - Registration, login, logout, and HTTP-only cookie sessions
 - User-owned applications and protected frontend routes
 - Private, versioned JSON application export from Settings
+- Account deletion with current-password verification and typed confirmation
 - React dashboard, application views, and create/edit/detail drawer
 - Create, retrieve, update, and delete job applications
 - Search by company or position
@@ -287,6 +288,18 @@ Example:
 ```http
 GET /api/applications?status=interview&search=IBM&page=1&limit=10
 ```
+
+## Account deletion
+
+Settings lets a signed-in user permanently delete their account after entering
+their current password and typing `DELETE`. Export applications first to retain a copy.
+`DELETE /api/auth/account` accepts only `{ password, confirmation: "DELETE" }`.
+The session selects the account. Origin, CSRF, and a five-attempts-per-IP-per-15-minutes
+limit protect the request using the existing single-process rate limiter.
+Wrong passwords return 403 without signing the user out. Successful deletion returns
+204, removes the account's applications and all sessions through database cascades,
+and clears authentication cookies and local application cache. It does not remove
+downloaded files or backups. No database migration is needed.
 
 ## Application data export
 

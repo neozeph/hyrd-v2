@@ -1,5 +1,9 @@
 import { apiRequest } from "./api-client";
-import type { AuthResponse, LoginRequest, RegisterRequest } from "../types/auth";
+import type { AuthResponse, DeleteAccountRequest, LoginRequest, RegisterRequest } from "../types/auth";
+
+export function deleteAccountRequest(input: DeleteAccountRequest) {
+  return apiRequest<null>("/api/auth/account", { method: "DELETE", body: input });
+}
 
 export function loginRequest(input: LoginRequest) {
   return apiRequest<AuthResponse>("/api/auth/login", {

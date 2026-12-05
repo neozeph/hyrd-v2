@@ -23,7 +23,7 @@ It does not guarantee that every behavior works.
 HYRD includes a local Chromium suite under `e2e/`, configured by
 `playwright.config.ts`. Current evidence lives in
 [verification-checkpoints.md](verification-checkpoints.md). The manual checklist
-below covers more than the three automated scenarios and must not be marked
+below covers more than the four automated scenarios and must not be marked
 complete merely because the suite passes.
 
 ## Automated local regression
@@ -52,7 +52,7 @@ overrides the browser API URL with the dedicated local API origin. Browser HTTP
 requests to other origins are blocked and fail the test. Service workers are disabled.
 `e2e/package.json` scopes ESM to the browser tests for compatibility with Prisma's client.
 
-Three scenarios currently cover:
+Four scenarios currently cover:
 
 1. Registration, create/update/delete, persisted data after refresh, immediate
    dashboard counts, protected deep-link refresh, logout, and login. The journey
@@ -60,6 +60,9 @@ Three scenarios currently cover:
 2. Expiry of the test account's actual database session and login redirection.
 3. A deliberately injected HTTP 500 on the stats read, followed by retry against
    the restored real API. Only the failure is simulated, not successful CRUD responses.
+4. Account deletion with password reauthentication, typed confirmation, initial
+   cancel focus, Escape/reset/focus restoration, wrong-password recovery, and
+   database checks that the account, applications, and sessions were removed.
 
 One worker and zero retries keep results reproducible. Every test uses a unique
 fictional account and deletes only that account, with database cascade cleanup,
@@ -106,6 +109,7 @@ Record expected outcomes before testing. Do not mark a row passed without observ
 | Refresh after saving | Saved values persist from PostgreSQL |
 | Search, filter, sort, and paginate | Results match the API contract, with correct page transitions |
 | Delete with confirmation | Record disappears and totals update |
+| Delete account after reauthentication | Wrong password preserves the account. Correct confirmation removes its applications and all sessions and returns to login |
 | Log out and log back in | Protected data is inaccessible while logged out and restored after login |
 | Switch between two disposable users | Each user sees only their records, including after cached views were populated |
 | Session expires | Protected data is cleared and the interface returns to authentication |

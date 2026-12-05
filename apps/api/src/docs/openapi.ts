@@ -26,6 +26,32 @@ export const openApiDocument = {
   ],
 
   paths: {
+    "/api/auth/account": {
+      delete: {
+        tags: ["Authentication"],
+        summary: "Permanently delete the current account and its applications and sessions",
+        description: "Requires a session-bound X-CSRF-Token and current password. Five attempts per IP per 15 minutes. The session determines the account. Active database records are removed, not backups or downloaded exports.",
+        security: [{ sessionCookie: [] }],
+        parameters: [{ name: "X-CSRF-Token", in: "header", required: true, schema: { type: "string" } }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: {
+            type: "object", additionalProperties: false, required: ["password", "confirmation"],
+            properties: {
+              password: { type: "string", minLength: 1, maxLength: 128, writeOnly: true },
+              confirmation: { type: "string", enum: ["DELETE"] },
+            },
+          } } },
+        },
+        responses: {
+          "204": { description: "Account deleted and session/CSRF cookies cleared" },
+          "400": { description: "Invalid password or confirmation input" },
+          "401": { description: "Authentication required or session expired" },
+          "403": { description: "Wrong password, changed credentials, invalid CSRF, or forbidden Origin" },
+          "429": { description: "Too many deletion attempts" },
+        },
+      },
+    },
     "/api/health": {
       get: {
         tags: ["System"],

@@ -1,5 +1,13 @@
 import { prisma } from "../../lib/prisma.js";
 
+export function findUserById(id: string) {
+  return prisma.user.findUnique({ where: { id } });
+}
+
+export function deleteUserWithPasswordHash(id: string, passwordHash: string) {
+  return prisma.user.deleteMany({ where: { id, passwordHash } });
+}
+
 interface CreateUserData {
   email: string;
   name: string;

@@ -7,12 +7,13 @@ import {
 } from "./auth.cookie.js";
 import { clearCsrf } from "../../middleware/csrf.js";
 import { AuthServiceError } from "./auth.errors.js";
-import { loginSchema, registerSchema } from "./auth.schema.js";
+import { deleteAccountSchema, loginSchema, registerSchema } from "./auth.schema.js";
 import {
   authenticateSession,
   loginUser,
   logoutUser,
   registerUser,
+  deleteAccount,
 } from "./auth.service.js";
 
 function getSessionToken(request: Request): string | null {
@@ -123,4 +124,25 @@ export const getCurrentUser: RequestHandler = (request, response) => {
   response.status(200).json({
     user: request.authUser,
   });
+};
+
+export const removeAccount: RequestHandler = async (request, response, next) => {
+  response.setHeader("Cache-Control", "private, no-store");
+  const result = deleteAccountSchema.safeParse(request.body);
+  if (!result.success) {
+    response.status(400).json({ error: "Enter your current password and type DELETE to confirm" });
+    return;
+  }
+  if (request.authUser === undefined) {
+    response.status(401).json({ error: "Authentication required" });
+    return;
+  }
+  try {
+    await deleteAccount(request.authUser.id, result.data.password);
+    response.clearCookie(SESSION_COOKIE_NAME, getClearSessionCookieOptions());
+    clearCsrf(response);
+    response.status(204).send();
+  } catch (error) {
+    handleAuthError(error, response, next);
+  }
 };

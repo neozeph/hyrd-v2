@@ -130,6 +130,7 @@ export async function apiRequest<T>(
   if (
     path === "/api/auth/login" ||
     path === "/api/auth/logout" ||
+    (path === "/api/auth/account" && method === "DELETE") ||
     path === "/api/auth/register"
   ) {
     clearCsrfToken();

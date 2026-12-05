@@ -195,3 +195,25 @@ Record and UTF-8 byte limits return an error rather than an incomplete backup.
 **Answer:** Database fields are not automatically safe to disclose. An explicit
 export contract keeps internal ownership fields and future sensitive additions
 out of the download unless deliberately reviewed.
+
+## 2026-12-05: Reauthenticate before irreversible account changes
+
+**Concept:** Being signed in identifies the session. Reauthentication asks for
+the current password again before a consequential action. Typed confirmation
+reduces accidental deletion but cannot replace server-side password verification.
+
+**HYRD example:** Account deletion uses the session's owner, verifies the password,
+and conditionally deletes that user's row. Existing PostgreSQL cascades remove
+applications and all sessions in the same operation. API tests observed account
+isolation and session revocation. A real local browser test observed cancellation,
+wrong-password recovery, and successful deletion. Hosted behavior remains unverified.
+
+**Question:** Why not delete applications and sessions in separate requests?
+**Answer:** A failed request could leave a partially deleted account. Database
+cascades keep the related deletions atomic, meaning they succeed or fail together.
+
+**Question:** Does a failed network response prove the account was kept?
+**Answer:** No. The server might have completed deletion before the response was
+lost. The UI explains the uncertainty and does not automatically retry deletion.
+
+Understanding remains unconfirmed until the user responds.
