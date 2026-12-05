@@ -935,6 +935,10 @@ select {
   max-width: 520px;
 }
 
+.auth-content-panel:has(.auth-content-register) {
+  align-items: safe center;
+}
+
 .auth-signature-button {
   min-height: 2.9rem;
   padding-top: 0.72rem;

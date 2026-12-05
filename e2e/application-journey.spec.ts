@@ -106,6 +106,33 @@ test("registers, persists CRUD, refreshes dashboard counts, and logs in/out", as
   await expectCount(page, "Interviews", 0);
 });
 
+test("keeps registration and the beta notice reachable on narrow and short screens", async ({ page }) => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 500 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/register");
+    const heading = page.getByRole("heading", { name: "Create your workspace" });
+    await heading.scrollIntoViewIfNeeded();
+    const headingBox = await heading.boundingBox();
+    expect(headingBox).not.toBeNull();
+    expect(headingBox!.y).toBeGreaterThanOrEqual(0);
+    const notice = page.getByRole("complementary", { name: "Limited beta" });
+    await notice.scrollIntoViewIfNeeded();
+    await expect(notice).toContainText("no password recovery yet");
+    const noticeBox = await notice.boundingBox();
+    expect(noticeBox).not.toBeNull();
+    expect(noticeBox!.y).toBeGreaterThanOrEqual(0);
+    // Scroll offsets round to pixels while element boxes can retain fractional pixels.
+    expect(Math.round(noticeBox!.y + noticeBox!.height)).toBeLessThanOrEqual(viewport.height);
+    const submit = page.getByRole("button", { name: "Get HYRD", exact: true });
+    await submit.scrollIntoViewIfNeeded();
+    const submitBox = await submit.boundingBox();
+    expect(submitBox).not.toBeNull();
+    expect(submitBox!.y).toBeGreaterThanOrEqual(0);
+    expect(Math.round(submitBox!.y + submitBox!.height)).toBeLessThanOrEqual(viewport.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+  }
+});
+
 test("reauthenticates before deleting the account and its application data", async ({ page, account }) => {
   await register(page, account);
   const owner = await prisma.user.findUniqueOrThrow({ where: { email: account.email } });

@@ -9,11 +9,11 @@ type LegalPageProps = {
 };
 
 const verifiedFacts = [
-  "HYRD has account registration and login using email, name, and password fields.",
-  "Passwords are hashed on the API before storage.",
-  "Authenticated sessions are represented by server-created session records.",
-  "Job applications belong to a user account and include company, position, status, optional location, job URL, notes, and applied date.",
-  "Protected application routes require an authenticated session before showing application data.",
+  "HYRD uses your name, email address, and password to create an account and sign you in.",
+  "Your password is stored as a hash rather than readable password text.",
+  "HYRD uses session cookies to keep you signed in.",
+  "Your applications can include company, position, status, location, job URL, notes, and application date. Add only information you need for your job search.",
+  "Signing in gives you access to the applications saved to your account.",
 ];
 
 const privacyOpenItems = [
@@ -35,8 +35,8 @@ export function LegalPage({ kind }: LegalPageProps) {
   const isPrivacy = kind === "privacy";
   const title = isPrivacy ? "Privacy Policy" : "Terms & Conditions";
   const intro = isPrivacy
-    ? "This page is a design-ready policy structure grounded only in repository-verifiable HYRD behavior. It still needs legal review before it becomes final policy language."
-    : "This page prepares the public terms route and structure without inventing legal commitments, company details, or jurisdictional language that the repository does not establish.";
+    ? "Learn what information your HYRD account uses and which data controls are available. This draft is not a finalized privacy policy."
+    : "These terms are still being prepared. The account information below describes current features and limitations, not finalized legal terms.";
   const openItems = isPrivacy ? privacyOpenItems : termsOpenItems;
 
   return (
@@ -76,12 +76,42 @@ export function LegalPage({ kind }: LegalPageProps) {
 
             <div className="space-y-7">
               <article className="legal-panel">
-                <h2>Verified implementation facts</h2>
+                <h2>How your account works</h2>
                 <ul>
                   {verifiedFacts.map((fact) => (
                     <li key={fact}>{fact}</li>
                   ))}
                 </ul>
+              </article>
+
+              <article className="legal-panel">
+                <h2>Your data controls</h2>
+                <p>
+                  In <Link className="public-link" to="/settings">Settings</Link>, you can
+                  download your applications as a JSON file. This includes application
+                  notes and dates, but not your account profile or sign-in information.
+                  Keep downloaded files private.
+                </p>
+                <p>
+                  You can also permanently delete your account by entering your current
+                  password and typing DELETE. This removes your account and applications
+                  from the active database and signs you out on every device. It cannot
+                  be undone. Downloaded files and backup copies are not removed by this action.
+                </p>
+                <p>
+                  Backup retention periods and a public privacy contact are not yet
+                  confirmed. Do not assume that deletion immediately removes backup copies.
+                </p>
+              </article>
+
+              <article className="legal-panel">
+                <h2>Account recovery is unavailable</h2>
+                <p>
+                  HYRD currently has no password reset or account recovery feature.
+                  If you forget your password, you cannot reset it through HYRD or
+                  confirm account deletion with that password. Keep your password safe
+                  and export applications you need to retain.
+                </p>
               </article>
 
               <article className="legal-panel">

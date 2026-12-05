@@ -217,3 +217,42 @@ cascades keep the related deletions atomic, meaning they succeed or fail togethe
 lost. The UI explains the uncertainty and does not automatically retry deletion.
 
 Understanding remains unconfirmed until the user responds.
+
+## 2026-12-05: Disclose deferred features before users depend on them
+
+**Concept:** Deferring password recovery is a release decision with a user consequence.
+Users need to know before registration that forgetting a password may lose access
+to their saved applications. A notice communicates a limitation but does not implement
+recovery or restrict registration to invited users.
+
+**Observed layout lesson:** Adding the notice exposed clipped registration content
+on short desktop screens. The browser regression failed with the heading 116 pixels
+above the viewport even after attempting to scroll to it. Registration now uses safe
+centering, which starts oversized content at the top so every field remains reachable.
+
+**HYRD decision:** The owner wants password recovery, deferred until later and required
+before a wider public release. Registration now shows the current limitation before
+the form. Privacy contact and backup retention remain unresolved.
+
+**Question:** Does this beta notice provide password recovery?
+**Answer:** No. It makes the missing feature visible. Secure recovery still needs its
+own implementation, delivery checks, and abuse protections.
+
+Understanding remains unconfirmed until the user responds.
+
+## 2026-12-05: Product behavior and operational promises need different evidence
+
+**Concept:** Code can show what an account-deletion request removes. It cannot
+establish a hosting provider's configured backup retention or the owner's privacy
+contact. A public notice should distinguish confirmed behavior from unresolved facts.
+
+**HYRD example:** The public draft pages describe application export, active-database
+deletion, session revocation, and unavailable password recovery. Backup retention and
+contact details remain explicitly unconfirmed. The owner's report of deployment is
+recorded separately from independently observed staging results.
+
+**Question:** Does deleting a database account prove all backup copies disappeared?
+**Answer:** No. Backups have a separate retention lifecycle that must be verified
+against the configured hosting service. HYRD's delete action does not remove them.
+
+Understanding remains unconfirmed until the user responds.
