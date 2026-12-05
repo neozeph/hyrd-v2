@@ -51,6 +51,12 @@ export interface ApplicationPagination {
   totalPages: number;
 }
 
+export interface ApplicationExport {
+  schemaVersion: 1;
+  exportedAt: string;
+  applications: JobApplication[];
+}
+
 export interface ApplicationListResult {
   data: JobApplication[];
   pagination: ApplicationPagination;

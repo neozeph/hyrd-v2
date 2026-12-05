@@ -180,3 +180,18 @@ Concurrent runs could delete the browser's fixtures and produce misleading failu
 **Question:** Why does the audit command include the workspace root?
 **Answer:** The browser runner is a root development dependency. Auditing only
 `apps/*` workspaces can omit root-only dependencies.
+
+## 2026-12-05: Export only the data the server authorizes
+
+**Concept:** Data ownership must be enforced before records leave the server.
+Filtering a downloaded file in the browser is too late to prevent disclosure.
+
+**HYRD example:** The JSON export selects the authenticated user's application
+records and maps explicit public fields. It excludes account/authentication data,
+uses private/no-store headers, and reads a consistent snapshot in small batches.
+Record and UTF-8 byte limits return an error rather than an incomplete backup.
+
+**Question:** Why not export a database row directly?
+**Answer:** Database fields are not automatically safe to disclose. An explicit
+export contract keeps internal ownership fields and future sensitive additions
+out of the download unless deliberately reviewed.

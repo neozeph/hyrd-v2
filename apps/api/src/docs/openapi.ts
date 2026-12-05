@@ -203,6 +203,30 @@ export const openApiDocument = {
       },
     },
 
+    "/api/applications/export": {
+      get: {
+        tags: ["Applications"],
+        summary: "Download the signed-in user's applications as JSON",
+        description: "All owned applications, independent of list filters. No query parameters. Maximum 1,000 applications and 5 MiB of UTF-8 JSON, with five requests per IP per 15 minutes. Over-limit exports fail entirely. Excludes account and authentication data.",
+        security: [{ sessionCookie: [] }],
+        responses: {
+          "200": {
+            description: "A consistent, versioned application snapshot",
+            headers: {
+              "Cache-Control": { schema: { type: "string", example: "private, no-store" } },
+              "Content-Disposition": { schema: { type: "string", example: 'attachment; filename="hyrd-applications-2026-12-05.json"' } },
+            },
+            content: { "application/json": { schema: { $ref: "#/components/schemas/ApplicationExport" } } },
+          },
+          "400": { description: "Unexpected query parameters" },
+          "401": { description: "Authentication required" },
+          "413": { description: "Export exceeds record or byte limit; no partial file" },
+          "429": { description: "Export rate limit exceeded" },
+          "500": { description: "Export could not be completed; no partial file" },
+        },
+      },
+    },
+
     "/api/applications/stats": {
       get: {
         tags: ["Applications"],
@@ -375,7 +399,20 @@ export const openApiDocument = {
   },
 
   components: {
+    securitySchemes: {
+      sessionCookie: { type: "apiKey", in: "cookie", name: "hyrd_session" },
+    },
     schemas: {
+      ApplicationExport: {
+        type: "object",
+        required: ["schemaVersion", "exportedAt", "applications"],
+        additionalProperties: false,
+        properties: {
+          schemaVersion: { type: "integer", enum: [1] },
+          exportedAt: { type: "string", format: "date-time" },
+          applications: { type: "array", maxItems: 1000, items: { $ref: "#/components/schemas/JobApplication" } },
+        },
+      },
       ApplicationStatus: {
         type: "string",
         enum: [

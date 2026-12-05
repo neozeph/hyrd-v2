@@ -2,7 +2,7 @@ import type { JobApplication as PrismaJobApplication } from "../../generated/pri
 
 import type { JobApplication } from "./application.types.js";
 
-export function toJobApplication(record: PrismaJobApplication): JobApplication {
+export function toJobApplication(record: Omit<PrismaJobApplication, "userId">): JobApplication {
   return {
     id: record.id,
     company: record.company,

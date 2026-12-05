@@ -286,3 +286,25 @@ Review found the original audit command excluded root-only dependencies. Adding
 validates the database before imports and binds only `127.0.0.1`. A focused
 read-only review found no further actionable findings. Production server behavior
 was not changed by this verification slice.
+
+## M0B application JSON export: 2026-12-05
+
+- Implemented Settings export through authenticated `GET /api/applications/export`.
+- Document shape: schemaVersion 1, exportedAt, and all owned application DTOs.
+  Includes notes/dates, excludes profile, userId, password, and session fields.
+- Repeatable-read batches of 50 prevent mixed snapshots. Limits are 1,000 records,
+  5 MiB UTF-8 JSON, and five requests per IP per 15 minutes. A 413 response contains
+  no partial application document. Successful responses are private/no-store attachments.
+- Frontend validates the payload, triggers a temporary Blob download, revokes the
+  object URL, aborts on unmount, and handles 401/error/retry without caching the export.
+- Observed API and UI tests fail before implementation. Tests cover 101 records,
+  the exact 1,000-record boundary, Unicode bytes, another owner, headers, throttling,
+  malformed responses, cancellation, and limits/errors without a download.
+- Real browser test parsed the downloaded file and compared it with its own created record.
+- `npm run verify` passed: 111 API tests, 62 web tests, three browser scenarios,
+  all type checks, lint, both builds, root-inclusive audit (zero findings), and diff check.
+- Independent read-only security/correctness review found no actionable issues.
+
+Changes are local and uncommitted while the prior PR is being reviewed. No hosted
+records, dependencies, or database schema were changed. Account deletion, account
+recovery, unrestricted large exports, import/restore, and post-deployment evidence remain pending.

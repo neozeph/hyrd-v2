@@ -1,4 +1,5 @@
 import type {
+  ApplicationExport,
   ApplicationStats,
   ApplicationListResult,
   CreateApplicationInput,
@@ -12,6 +13,40 @@ import { toJobApplication } from "./application.mapper.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 
 import type { ListApplicationsQuery } from "./application.schema.js";
+
+export async function getApplicationExport(userId: string): Promise<ApplicationExport | undefined> {
+  return prisma.$transaction(async (transaction) => {
+    const document: ApplicationExport = {
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      applications: [],
+    };
+    let bytes = Buffer.byteLength(JSON.stringify(document));
+    let cursor: string | undefined;
+
+    while (true) {
+      const records = await transaction.jobApplication.findMany({
+        where: { userId },
+        orderBy: { id: "asc" },
+        take: 50,
+        ...(cursor === undefined ? {} : { cursor: { id: cursor }, skip: 1 }),
+        select: {
+          id: true, company: true, position: true, status: true,
+          location: true, jobUrl: true, notes: true, appliedAt: true,
+          createdAt: true, updatedAt: true,
+        },
+      });
+      for (const record of records) {
+        const application = toJobApplication(record);
+        bytes += Buffer.byteLength(JSON.stringify(application)) + (document.applications.length > 0 ? 1 : 0);
+        if (document.applications.length >= 1000 || bytes > 5 * 1024 * 1024) return undefined;
+        document.applications.push(application);
+      }
+      if (records.length < 50) return document;
+      cursor = records[records.length - 1]!.id;
+    }
+  }, { isolationLevel: "RepeatableRead", timeout: 10_000 });
+}
 
 export async function getAllApplications(
   userId: string,
