@@ -61,12 +61,13 @@ Never mark the user's understanding as confirmed without their response.
 Common checks from the repository root:
 
 ```powershell
-npm run typecheck
-npm run lint --workspace=web
-npm test
-npm run build
-git diff --check
+npm run verify
 ```
+
+Complete the documented local database/environment setup and install Chromium
+first. This command orders database integration and browser tests sequentially.
+Use individual checks for narrower changes. Do not point the browser harness at
+staging or reuse personal accounts. See the E2E guide for dedicated ports and artifacts.
 
 ## Data and security boundaries
 

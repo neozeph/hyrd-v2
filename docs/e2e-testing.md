@@ -20,10 +20,62 @@ It does not guarantee that every behavior works.
 | Built API health/readiness probes | Process availability and a minimal database query | Registration, CRUD, or the full browser journey |
 | Browser checks with real API/database | The selected connected user journeys | Untested scenarios or other environments |
 
-HYRD currently has no committed browser automation suite or `test:e2e` script.
-The scenarios below are a manual checklist, not a claim that automation exists
-or that the checks have passed. Current evidence lives in
-[verification-checkpoints.md](verification-checkpoints.md).
+HYRD includes a local Chromium suite under `e2e/`, configured by
+`playwright.config.ts`. Current evidence lives in
+[verification-checkpoints.md](verification-checkpoints.md). The manual checklist
+below covers more than the three automated scenarios and must not be marked
+complete merely because the suite passes.
+
+## Automated local regression
+
+After the [root database/environment setup](../README.md), install Chromium once:
+
+```powershell
+npx playwright install chromium
+```
+
+Linux CI uses `npx playwright install --with-deps chromium` to include OS libraries.
+Then run from the repository root:
+
+```powershell
+npm run test:e2e
+```
+
+The suite loads `apps/api/.env.test` if present. Explicit process environment values
+take precedence, so an inherited wrong database causes a refusal rather than a
+silent switch. CI supplies test variables directly. The existing guard requires
+`NODE_ENV=test` and local PostgreSQL `hyrd_test` before servers or tests start.
+
+Playwright starts and stops the real API on `127.0.0.1:3100` and Vite on
+`127.0.0.1:4173`. Both ports must be free. It refuses existing-server reuse and
+overrides the browser API URL with the dedicated local API origin. Browser HTTP
+requests to other origins are blocked and fail the test. Service workers are disabled.
+`e2e/package.json` scopes ESM to the browser tests for compatibility with Prisma's client.
+
+Three scenarios currently cover:
+
+1. Registration, create/update/delete, persisted data after refresh, immediate
+   dashboard counts, protected deep-link refresh, logout, and login.
+2. Expiry of the test account's actual database session and login redirection.
+3. A deliberately injected HTTP 500 on the stats read, followed by retry against
+   the restored real API. Only the failure is simulated, not successful CRUD responses.
+
+One worker and zero retries keep results reproducible. Every test uses a unique
+fictional account and deletes only that account, with database cascade cleanup,
+even on failure. Do not run API integration tests and browser tests concurrently:
+the API suite resets application records. `npm run verify` orders them sequentially.
+Do not run these tests against hosted environments or replace fixtures with real data.
+
+Debug a single case with `npm run test:e2e -- -g "registers, persists CRUD"`.
+Failure traces/screenshots are retained in ignored `test-results/`. They can contain
+fictional passwords and session tokens, so never reuse real credentials or commit
+artifacts. CI retains failure artifacts for seven days. Inspect a local trace with
+`npx playwright show-trace test-results/<failed-test>/trace.zip`.
+
+`npm run typecheck:e2e` checks the harness, API launcher, and browser test types.
+The full `npm run verify` also checks application types, lint, tests, builds,
+the dependency audit, and whitespace. Database migrations and browser installation
+are explicit setup prerequisites, not automatic side effects of verification.
 
 ## Local preparation
 

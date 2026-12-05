@@ -215,3 +215,74 @@ An independent read-only review found no actionable correctness or security
 issues in the scoped stabilization changes. The timer's `unref()` is present
 but lacks a dedicated assertion. Direct dependency major versions were retained,
 while upstream compatible updates changed some transitive major versions.
+
+## Post-merge verification: 2026-12-03
+
+- The user manually committed the changes as `0d637bb` and merged PR #17 into
+  `main` at `bf8a7077f42bc3d0ccd8e85520753dfea8f78ed6`.
+- [GitHub CI run](https://github.com/neozeph/hyrd-v2/actions/runs/47095618281)
+  completed successfully for that merge. Both `Verify Web` and `Verify API` passed,
+  providing the previously missing evidence for the configured Node 22 CI environment.
+- GitHub deployment `8254456258` reports a successful Vercel Production deployment
+  for the same commit. This is the provider environment label for the documented
+  staging frontend, not a claim that HYRD has completed public-production readiness.
+- The live frontend returned 200. Proxied health and readiness returned 200 with
+  `ok`, `ready`, and database `available`. API docs JSON returned 404.
+- Render's deployed commit is not exposed by these endpoints and remains unconfirmed.
+  A healthy API does not prove the new rate-limit code is running.
+
+Next: confirm Render's successful deployment targets `bf8a707` (or an equivalent
+revision containing `0d637bb`), then repeat authenticated smoke checks against the
+confirmed frontend/API release. The earlier authenticated smoke results describe
+the pre-merge deployment. Expiry and outage behavior remain pending.
+
+This record is a documentation-only follow-up left for the user's manual commit.
+
+### After the reported Render update
+
+The user reported that the staging API was updated. Follow-up probes returned
+200 for direct and proxied health/readiness, with the database available. API
+docs JSON returned 404 and unauthenticated application access returned 401.
+The running commit is still not independently exposed by those endpoints.
+Authenticated post-update browser checks, session expiry, and outage handling
+remain pending. No new test accounts or application records were created for
+these availability checks.
+
+## M0 repeatable verification workflow: 2026-12-05
+
+Implemented locally, not committed, pushed, or deployed:
+
+- `npm run verify`: Prisma generation, all TypeScript checks, frontend lint,
+  API/web tests, builds, browser regression, dependency audit, and diff checks.
+- Audit includes both workspaces and the root, failing on moderate-or-higher advisories.
+- Chromium suite runs the real local frontend/API against guarded `hyrd_test`.
+  Dedicated ports 4173/3100 refuse server reuse; browser HTTP cannot contact other origins.
+- Three browser scenarios cover CRUD/dashboard refresh/login, actual database
+  session expiry, and controlled HTTP failure followed by real-API retry.
+- Unique fictional fixture accounts are removed after each test, including failure.
+  A follow-up query found zero remaining `browser-...@example.com` accounts.
+- CI now defines audit/browser/type-check steps and seven-day failure artifacts.
+  Actual execution of these changed CI steps remains pending a user-managed push/PR.
+
+Evidence:
+
+| Check | Result |
+| --- | --- |
+| Full local verification | 104 API tests, 53 web tests, three browser tests, types, lint, and builds passed |
+| Corrected root-inclusive audit | Zero findings |
+| Clean dependency installation | `npm ci --ignore-scripts` passed with the updated lockfile |
+| Wrong-database negative check | Refused `hyrd` before test/server startup |
+| Occupied API port negative check | Refused reuse of a live server on port 3100 |
+| Mutation check | Removing stats invalidation caused the expected stale-dashboard assertion failure |
+| Mutation restoration | Original query-invalidation implementation restored, browser suite passed |
+
+The expiry test changes only its fixture's database session, not the system clock.
+The failure test intercepts one stats read with HTTP 500, then removes interception
+and retries against the real API. These do not certify production cookie flags,
+natural browser-cookie expiry, real provider outages, or post-deployment behavior.
+
+Review found the original audit command excluded root-only dependencies. Adding
+`--include-workspace-root` resolved that finding. The final test API launcher
+validates the database before imports and binds only `127.0.0.1`. A focused
+read-only review found no further actionable findings. Production server behavior
+was not changed by this verification slice.

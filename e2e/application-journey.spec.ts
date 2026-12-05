@@ -1,0 +1,115 @@
+import { randomUUID } from "node:crypto";
+import { test as base, expect, type Page } from "@playwright/test";
+import { prisma } from "../apps/api/src/lib/prisma.js";
+
+type Account = { email: string; password: string };
+const test = base.extend<{ account: Account; localNetwork: void }>({
+  account: async ({}, use) => {
+    const account = {
+      email: `browser-${randomUUID()}@example.com`,
+      password: `Fictional!${randomUUID()}`,
+    };
+    try {
+      await use(account);
+    } finally {
+      await prisma.user.deleteMany({ where: { email: account.email } });
+    }
+  },
+  localNetwork: [async ({ context }, use) => {
+    const unexpected = new Set<string>();
+    await context.route("**/*", async (route) => {
+      const origin = new URL(route.request().url()).origin;
+      if (["http://127.0.0.1:4173", "http://127.0.0.1:3100"].includes(origin)) {
+        await route.continue();
+      } else {
+        unexpected.add(origin);
+        await route.abort();
+      }
+    });
+    await use();
+    expect([...unexpected], "Browser tests must not contact external services").toEqual([]);
+  }, { auto: true }],
+});
+
+test.afterAll(async () => { await prisma.$disconnect(); });
+
+async function register(page: Page, account: Account) {
+  await page.goto("/register");
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Browser Tester");
+  await page.getByRole("textbox", { name: "Email", exact: true }).fill(account.email);
+  await page.getByLabel("Password", { exact: true }).fill(account.password);
+  await page.getByLabel("Confirm password", { exact: true }).fill(account.password);
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Get HYRD", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("region", { name: "Application summary" })).toBeVisible();
+}
+
+async function expectCount(page: Page, label: string, value: number) {
+  const card = page.getByRole("region", { name: "Application summary" })
+    .locator("article").filter({ hasText: label });
+  await expect(card.getByText(String(value), { exact: true })).toBeVisible();
+}
+
+test("registers, persists CRUD, refreshes dashboard counts, and logs in/out", async ({ page, account }) => {
+  await register(page, account);
+  await expectCount(page, "Total applications", 0);
+  await page.getByRole("button", { name: "Add application", exact: true }).first().click();
+  await page.getByRole("textbox", { name: "Position", exact: true }).fill("Browser Test Engineer");
+  await page.getByRole("textbox", { name: "Company", exact: true }).fill("Fictional Company");
+  await page.getByRole("dialog").getByRole("button", { name: "Add application", exact: true }).click();
+  await expectCount(page, "Total applications", 1);
+  await page.getByRole("button", { name: "View Details", exact: true }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("combobox", { name: "Status", exact: true }).selectOption("interview");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expectCount(page, "Interviews", 1);
+  await page.getByRole("button", { name: "Close application modal", exact: true }).click();
+
+  await page.reload();
+  await expectCount(page, "Interviews", 1);
+  await page.getByRole("link", { name: "Applications", exact: true }).click();
+  await expect(page).toHaveURL(/\/applications$/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Applications", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Browser Test Engineer", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Logout", exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByRole("textbox", { name: "Email", exact: true }).fill(account.email);
+  await page.getByLabel("Password", { exact: true }).fill(account.password);
+  await page.getByRole("button", { name: "Enter HYRD", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Browser Test Engineer", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "View Details", exact: true }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Delete application", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "No applications yet", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expectCount(page, "Total applications", 0);
+  await expectCount(page, "Interviews", 0);
+});
+
+test("redirects to login after a real database session expires", async ({ page, account }) => {
+  await register(page, account);
+  const expired = await prisma.session.updateMany({
+    where: { user: { email: account.email } },
+    data: { expiresAt: new Date(0) },
+  });
+  expect(expired.count).toBe(1);
+  await page.reload();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("heading", { name: "Welcome back", exact: true })).toBeVisible();
+});
+
+test("shows a failed-read state and retries against the real API", async ({ page, account }) => {
+  await register(page, account);
+  await page.route("**/api/applications/stats", (route) => route.fulfill({
+    status: 500,
+    contentType: "application/json",
+    body: JSON.stringify({ error: "Injected browser-test failure" }),
+  }));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Applications could not load", exact: true })).toBeVisible();
+  await page.unroute("**/api/applications/stats");
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expectCount(page, "Total applications", 0);
+});

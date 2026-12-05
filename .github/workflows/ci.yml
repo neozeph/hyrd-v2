@@ -36,6 +36,9 @@ jobs:
       - name: Lint
         run: npm run lint --workspace=web
 
+      - name: Audit dependencies
+        run: npm run audit
+
       - name: Build
         run: npm run build --workspace=web
 
@@ -101,3 +104,21 @@ jobs:
 
       - name: Build
         run: npm run build --workspace=@hyrd/api
+
+      - name: Type check browser tests
+        run: npm run typecheck:e2e
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser regression tests
+        run: npm run test:e2e
+
+      - name: Preserve browser failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: browser-test-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

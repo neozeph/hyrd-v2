@@ -11,9 +11,14 @@
     "dev:api": "npm run dev --workspace=@hyrd/api",
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present && npm run typecheck:e2e",
+    "typecheck:e2e": "tsc -p tsconfig.e2e.json",
+    "test:e2e": "playwright test",
+    "audit": "npm audit --workspaces --include-workspace-root --audit-level=moderate",
+    "verify": "npm run prisma:generate --workspace=@hyrd/api && npm run typecheck && npm run lint --workspace=web && npm test && npm run build && npm run test:e2e && npm run audit && git diff --check"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "typescript": "~6.0.2"
   },
   "overrides": {
