@@ -123,3 +123,60 @@ local fixes. Browser checks did not cover natural session expiry, outage retry,
 or cross-user update/delete requests. Two disposable test accounts remain.
 
 **Understanding question:** Why must we repeat relevant staging checks after deploying the local fixes?
+
+## 2026-12-03: Match release evidence to the commit
+
+**Concept:** A merge, a passing CI run, a successful deployment, and a healthy
+service each answer different questions. Record the commit each result belongs to.
+
+**HYRD example:** PR #17 merged as `bf8a707`. Both GitHub CI jobs passed and Vercel
+reported successful deployment of that commit. The API was healthy, but its
+health response did not identify which Render revision was running.
+
+**Understanding question:** Why can an old API deployment pass a health check after new code is merged?
+
+## 2026-12-05: Scope a useful product within a free budget
+
+**Concept:** Free-to-use features can still consume paid infrastructure. Choose
+the simplest processing and delivery method that meets the user's actual need.
+
+**HYRD example:** A due-today follow-up view needs stored dates and a query, not
+an always-running reminder worker. Resume term comparison can run in the browser
+without transmitting a resume or calling a paid model. These are proposed features,
+not implemented behavior. See [the product roadmap](product-roadmap.md).
+
+**Question:** Is keyword coverage the same as an employer's ATS evaluation?
+**Answer:** No. It only reports which chosen terms appear in the text. It cannot
+prove suitability, validate achievements, or predict an employer's screening result.
+
+## 2026-12-05: Validate against storage and product rules
+
+**Concept:** A request can be valid JSON but still violate database limits or the
+product's rules. Server validation should reject it before a database operation.
+
+**HYRD example:** A 201-character company passed validation, reached a
+200-character column, and produced a 500 response. Regression tests reproduced
+that failure. The shared create/update schemas now reject it with a client error.
+Job links are also restricted to HTTP/HTTPS. The full API suite passed 104 tests.
+
+**Question:** Why isn't the 100 KB request-body limit enough?
+**Answer:** It caps the whole request size, not each field's allowed content.
+A 201-character company fits inside that request cap but still exceeds its column.
+
+## 2026-12-05: A useful browser test must detect a broken result
+
+**Concept:** A passing browser script is meaningful only if it would fail when
+the behavior it protects breaks. Test the observable result, not just button clicks.
+
+**HYRD example:** The new browser journey creates an application and checks that
+the dashboard total changes. Temporarily removing stats-cache invalidation made
+that check fail on the stale count. The original implementation was restored and
+the suite passed. The suite also covers server-side session expiry and read-error retry.
+
+**Question:** Why run API integration and browser tests sequentially?
+**Answer:** Both use `hyrd_test`, and the API suite resets application records.
+Concurrent runs could delete the browser's fixtures and produce misleading failures.
+
+**Question:** Why does the audit command include the workspace root?
+**Answer:** The browser runner is a root development dependency. Auditing only
+`apps/*` workspaces can omit root-only dependencies.

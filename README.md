@@ -300,13 +300,33 @@ GET /api/applications?status=interview&search=IBM&page=1&limit=10
 
 ## Verification
 
-Run all local quality checks:
+After the database/environment setup, install the browser once:
+
+```bash
+npx playwright install chromium
+```
+
+Run all local quality checks sequentially:
+
+```bash
+npm run verify
+```
+
+This includes Prisma generation, TypeScript (including browser tests), frontend
+lint, API/frontend tests, both builds, the isolated Chromium suite, dependency
+auditing, and `git diff --check`. Moderate-or-higher dependency advisories fail
+verification. The database must already be migrated and ports 3100/4173 must be free.
+See [browser testing](docs/e2e-testing.md) for isolation and failure artifacts.
+
+Individual checks remain available:
 
 ```bash
 npm run typecheck
 npm run lint --workspace=web
 npm test
 npm run build
+npm run test:e2e
+npm run audit
 ```
 
 Tests use `hyrd_test`, not the development database.
@@ -323,6 +343,10 @@ CI performs:
 4. Type checking
 5. Automated tests
 6. Production build
+
+CI also runs a moderate-or-higher dependency audit and the local browser suite.
+Browser tests run after API tests in the PostgreSQL job, with a dedicated Chromium
+installation and failure artifacts retained for seven days.
 
 A failing step causes the workflow to fail.
 

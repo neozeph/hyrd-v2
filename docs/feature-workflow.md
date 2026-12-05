@@ -53,6 +53,9 @@ If browser verification is unavailable, record it as pending rather than treatin
 unit or integration tests as a substitute.
 
 For cross-cutting application changes, run the root checks in [AGENTS.md](../AGENTS.md).
+`npm run verify` is the sequential entry point after local environment, database,
+and Chromium setup. It includes the real local browser suite and dependency audit.
+Do not run database integration and browser suites in parallel.
 For a narrower change, run the relevant checks and explain any material gaps.
 Check TypeScript and builds when changed code or configuration can affect them.
 
