@@ -118,6 +118,25 @@ describe("Applications API", () => {
     );
   });
 
+  it.each([
+    { company: "x".repeat(201) },
+    { jobUrl: "ftp://example.com/job" },
+  ])("rejects invalid input before creating or updating records %#", async (invalidInput) => {
+    await agent.post("/api/applications").send({
+      company: "Boundary Test", position: "Engineer", ...invalidInput,
+    }).expect(400);
+    const emptyList = await agent.get("/api/applications").expect(200);
+    expect(emptyList.body.pagination.total).toBe(0);
+
+    const created = await agent.post("/api/applications").send({
+      company: "Boundary Test", position: "Engineer",
+    }).expect(201);
+    await agent.patch(`/api/applications/${created.body.id}`).send(invalidInput).expect(400);
+    const unchanged = await agent.get(`/api/applications/${created.body.id}`).expect(200);
+    expect(unchanged.body.company).toBe("Boundary Test");
+    expect(unchanged.body).not.toHaveProperty("jobUrl");
+  });
+
   it("rejects an empty company", async () => {
     const response = await agent.post("/api/applications").send({
       company: "",
