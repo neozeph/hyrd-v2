@@ -308,3 +308,28 @@ was not changed by this verification slice.
 Changes are local and uncommitted while the prior PR is being reviewed. No hosted
 records, dependencies, or database schema were changed. Account deletion, account
 recovery, unrestricted large exports, import/restore, and post-deployment evidence remain pending.
+
+## M0B reauthenticated account deletion: 2026-12-05
+
+- Added `DELETE /api/auth/account`, deriving the target from the authenticated
+  session and accepting only the current password and exact `DELETE` confirmation.
+- Preserved Origin/CSRF checks. Five requests per IP per 15 minutes use the existing
+  in-memory limiter. Wrong passwords return 403 without invalidating the session.
+- A password-hash-conditioned user deletion uses existing database cascades to
+  remove applications and all sessions atomically. Successful responses clear both
+  cookies. The frontend clears auth/application cache without another logout call.
+- Settings uses a native modal dialog with safe initial focus, Escape cancellation,
+  input reset, disabled pending controls, and explicit uncertain-network messaging.
+- API regression first failed with 404 at the missing endpoint. After implementation,
+  cases passed for cascades, other-user isolation, all-session revocation, cookie
+  clearing, wrong password, strict bodies, CSRF, foreign Origin, expiry, and limits.
+- Browser regression first failed because Settings lacked the action, then passed
+  against real local API/PostgreSQL. Native focus/Escape behavior was observed in
+  Chromium. Frontend unit tests simulate responses and do not establish hosted behavior.
+- `npm run verify` exited 0: 114 API tests, 65 frontend tests, four browser journeys,
+  type checks, lint, production builds, zero dependency vulnerabilities, and diff checks.
+- Independent read-only code review reported no findings.
+
+No dependencies, schema migrations, hosted data, or Git staging/commits were changed.
+Manual commit, CI run, deployment, and authorized disposable-account staging deletion
+remain pending. Deletion removes active database records, not backups or exported files.

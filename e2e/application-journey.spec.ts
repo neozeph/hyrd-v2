@@ -106,6 +106,39 @@ test("registers, persists CRUD, refreshes dashboard counts, and logs in/out", as
   await expectCount(page, "Interviews", 0);
 });
 
+test("reauthenticates before deleting the account and its application data", async ({ page, account }) => {
+  await register(page, account);
+  const owner = await prisma.user.findUniqueOrThrow({ where: { email: account.email } });
+  await prisma.jobApplication.create({ data: { userId: owner.id, company: "Disposable deletion fixture", position: "Engineer" } });
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const open = page.getByRole("button", { name: "Delete account", exact: true });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Permanently delete your account?" });
+  await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  await dialog.getByLabel("Current password", { exact: true }).fill("Discard this password");
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(open).toBeFocused();
+  await open.click();
+  await expect(dialog.getByLabel("Current password", { exact: true })).toHaveValue("");
+  const submit = dialog.getByRole("button", { name: "Permanently delete account", exact: true });
+  await expect(submit).toBeDisabled();
+  await dialog.getByLabel("Current password", { exact: true }).fill("WrongPassword123!");
+  await dialog.getByLabel("Type DELETE to confirm", { exact: true }).fill("DELETE");
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toContainText("Current password is incorrect");
+  await expect(page).toHaveURL(/\/settings$/);
+  expect(await prisma.user.findUnique({ where: { id: owner.id } })).not.toBeNull();
+  await dialog.getByLabel("Current password", { exact: true }).fill(account.password);
+  await submit.click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(await prisma.user.findUnique({ where: { id: owner.id } })).toBeNull();
+  expect(await prisma.jobApplication.count({ where: { userId: owner.id } })).toBe(0);
+  expect(await prisma.session.count({ where: { userId: owner.id } })).toBe(0);
+  await page.goto("/settings");
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 test("redirects to login after a real database session expires", async ({ page, account }) => {
   await register(page, account);
   const expired = await prisma.session.updateMany({

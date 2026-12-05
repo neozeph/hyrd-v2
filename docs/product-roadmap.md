@@ -176,7 +176,10 @@ Split this milestone so privacy/account work does not turn one task into a large
 3. Add authenticated, field-selected JSON export first and reauthenticated account deletion in separate tasks. Test
    ownership, CSRF, password confirmation, cascade behavior, and session invalidation.
    JSON application export is now implemented and verified locally (1,000 records/
-   5 MiB cap), pending manual commit/CI/deployment. Account deletion remains unimplemented.
+   5 MiB cap). The user reports its PR and deployment complete. Reauthenticated
+   account deletion is now implemented locally with password/typed confirmation,
+   CSRF/Origin checks, rate limiting, cascade deletion, and all-session revocation.
+   Its manual commit, CI, deployment, and deployed browser checks remain pending.
 4. Resolve privacy/retention wording and decide account recovery before public signup.
    Recovery email is not assumed free or available: verify delivery, domain, quota,
    and abuse controls first. Until then, use a limited/disposable-account beta.

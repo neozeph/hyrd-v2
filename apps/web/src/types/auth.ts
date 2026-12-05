@@ -14,6 +14,11 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface DeleteAccountRequest {
+  password: string;
+  confirmation: "DELETE";
+}
+
 export interface RegisterRequest {
   name: string;
   email: string;

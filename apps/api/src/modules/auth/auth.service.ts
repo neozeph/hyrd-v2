@@ -4,6 +4,8 @@ import {
   findUserByEmail,
   findValidSessionByTokenHash,
   createUser,
+  findUserById,
+  deleteUserWithPasswordHash,
 } from "./auth.repository.js";
 import { AuthServiceError } from "./auth.errors.js";
 import { toAuthenticatedUser } from "./auth.mapper.js";
@@ -13,6 +15,21 @@ import type { LoginInput, RegisterInput } from "./auth.schema.js";
 import type { AuthenticatedUser, AuthenticationResult } from "./auth.types.js";
 
 const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+
+export async function deleteAccount(userId: string, password: string): Promise<void> {
+  const user = await findUserById(userId);
+  if (user === null) {
+    throw new AuthServiceError("INVALID_SESSION", 401, "Your session has expired");
+  }
+  if (!(await verifyPassword(password, user.passwordHash))) {
+    throw new AuthServiceError("INVALID_CREDENTIALS", 403, "Current password is incorrect");
+  }
+  // The conditional delete prevents deletion with a password changed during verification.
+  const result = await deleteUserWithPasswordHash(user.id, user.passwordHash);
+  if (result.count !== 1) {
+    throw new AuthServiceError("INVALID_CREDENTIALS", 403, "Account changed. Sign in again before deleting it.");
+  }
+}
 
 interface SessionUser {
   id: string;

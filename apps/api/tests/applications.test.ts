@@ -74,6 +74,73 @@ describe("Applications API", () => {
     await removeTestUsers();
   });
 
+  async function deletionAccount() {
+    const client = request.agent(app);
+    const email = `delete-${crypto.randomUUID()}@example.com`;
+    const csrf = await getCsrfToken(client);
+    const registered = await client.post("/api/auth/register").set("X-CSRF-Token", csrf)
+      .send({ name: "Deletion Tester", email, password: TEST_PASSWORD }).expect(201);
+    return { client, id: registered.body.user.id as string, token: await getCsrfToken(client), email };
+  }
+
+  it("deletes only the reauthenticated account, cascading applications and every session", async () => {
+    const owner = await deletionAccount();
+    try {
+      const otherSession = request.agent(app);
+      const otherToken = await getCsrfToken(otherSession);
+      await otherSession.post("/api/auth/login").set("X-CSRF-Token", otherToken)
+        .send({ email: owner.email, password: TEST_PASSWORD }).expect(200);
+      const foreign = await prisma.user.findUniqueOrThrow({ where: { email: TEST_EMAIL } });
+      const foreignApplication = await prisma.jobApplication.create({ data: { userId: foreign.id, company: "Keep me", position: "Engineer" } });
+      await prisma.jobApplication.create({ data: { userId: owner.id, company: "Delete me", position: "Engineer" } });
+      expect(await prisma.session.count({ where: { userId: owner.id } })).toBe(2);
+      const response = await owner.client.delete("/api/auth/account").set("X-CSRF-Token", owner.token)
+        .send({ password: TEST_PASSWORD, confirmation: "DELETE" }).expect(204);
+      const cookies = response.headers["set-cookie"] as unknown as string[];
+      expect(cookies.some((cookie) => cookie.startsWith("hyrd_session=;") && cookie.includes("Expires=Thu, 01 Jan 1970"))).toBe(true);
+      expect(cookies.some((cookie) => cookie.startsWith("hyrd_csrf=;") && cookie.includes("Expires=Thu, 01 Jan 1970"))).toBe(true);
+      expect(await prisma.user.findUnique({ where: { id: owner.id } })).toBeNull();
+      expect(await prisma.jobApplication.count({ where: { userId: owner.id } })).toBe(0);
+      expect(await prisma.session.count({ where: { userId: owner.id } })).toBe(0);
+      await otherSession.get("/api/auth/me").expect(401);
+      await agent.get("/api/auth/me").expect(200);
+      expect(await prisma.jobApplication.findUnique({ where: { id: foreignApplication.id } })).not.toBeNull();
+    } finally { await prisma.user.deleteMany({ where: { id: owner.id } }); }
+  });
+
+  it("preserves the account and session for wrong passwords, invalid bodies, CSRF, and foreign origins", async () => {
+    const owner = await deletionAccount();
+    try {
+      const body = { password: TEST_PASSWORD, confirmation: "DELETE" };
+      await owner.client.delete("/api/auth/account").send(body).expect(403);
+      await owner.client.delete("/api/auth/account").set("X-CSRF-Token", owner.token).set("Origin", "https://foreign.example").send(body).expect(403);
+      for (const invalid of [{ password: TEST_PASSWORD }, { ...body, confirmation: "delete" }, { ...body, userId: "foreign" }, { ...body, password: "x".repeat(129) }]) {
+        await owner.client.delete("/api/auth/account").set("X-CSRF-Token", owner.token).send(invalid).expect(400);
+      }
+      await owner.client.delete("/api/auth/account").set("X-CSRF-Token", owner.token)
+        .send({ ...body, password: "WrongPassword123!" }).expect(403);
+      await owner.client.get("/api/auth/me").expect(200);
+      expect(await prisma.user.findUnique({ where: { id: owner.id } })).not.toBeNull();
+    } finally { await prisma.user.deleteMany({ where: { id: owner.id } }); }
+  });
+
+  it("rate limits password attempts and rejects an expired session", async () => {
+    const owner = await deletionAccount();
+    try {
+      for (let index = 0; index < 5; index++) {
+        await owner.client.delete("/api/auth/account").set("X-CSRF-Token", owner.token)
+          .send({ password: "WrongPassword123!", confirmation: "DELETE" }).expect(403);
+      }
+      await owner.client.delete("/api/auth/account").set("X-CSRF-Token", owner.token)
+        .send({ password: TEST_PASSWORD, confirmation: "DELETE" }).expect(429);
+      resetRateLimiters();
+      await prisma.session.updateMany({ where: { userId: owner.id }, data: { expiresAt: new Date(0) } });
+      await owner.client.delete("/api/auth/account").set("X-CSRF-Token", owner.token)
+        .send({ password: TEST_PASSWORD, confirmation: "DELETE" }).expect(401);
+      expect(await prisma.user.findUnique({ where: { id: owner.id } })).not.toBeNull();
+    } finally { await prisma.user.deleteMany({ where: { id: owner.id } }); }
+  });
+
   it("rejects unauthenticated requests", async () => {
     const response = await request(app).get("/api/applications");
 
