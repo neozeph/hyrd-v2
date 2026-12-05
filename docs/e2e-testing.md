@@ -23,7 +23,7 @@ It does not guarantee that every behavior works.
 HYRD includes a local Chromium suite under `e2e/`, configured by
 `playwright.config.ts`. Current evidence lives in
 [verification-checkpoints.md](verification-checkpoints.md). The manual checklist
-below covers more than the five automated scenarios and must not be marked
+below covers more than the six automated scenarios and must not be marked
 complete merely because the suite passes.
 
 ## Automated local regression
@@ -52,7 +52,7 @@ overrides the browser API URL with the dedicated local API origin. Browser HTTP
 requests to other origins are blocked and fail the test. Service workers are disabled.
 `e2e/package.json` scopes ESM to the browser tests for compatibility with Prisma's client.
 
-Five scenarios currently cover:
+Six scenarios currently cover:
 
 1. Registration, create/update/delete, persisted data after refresh, immediate
    dashboard counts, protected deep-link refresh, logout, and login. The journey
@@ -66,6 +66,10 @@ Five scenarios currently cover:
 5. Registration at mobile and short desktop sizes. The beta/recovery notice,
    heading, and submit control remain reachable without horizontal page overflow.
    This layout check does not submit registration or prove invitation restrictions.
+6. Follow-up creation, due-today and overdue classification across device-local
+   midnight with a controlled Los Angeles browser clock, rescheduling, refresh,
+   export round trip, clearing, and focus fallback after the queue opener disappears.
+   The clock controls the browser, not API session expiry or the PostgreSQL clock.
 
 One worker and zero retries keep results reproducible. Every test uses a unique
 fictional account and deletes only that account, with database cascade cleanup,

@@ -1,5 +1,30 @@
 # HYRD lessons learned
 
+## 2026-12-05: Calendar dates are different from instants
+
+**Concept:** A follow-up on December 6 is a calendar date, not midnight in a particular
+timezone. Turning it into a local timestamp can shift its displayed day elsewhere.
+
+**HYRD example:** Follow-up dates use PostgreSQL DATE and `YYYY-MM-DD` in API responses
+and exports. The browser sends its current local date to the owner-scoped due filter.
+Filtering happens before pagination, so older pages cannot hide matching records.
+All statuses remain visible until a follow-up is rescheduled or cleared.
+
+**Observed evidence:** Schema tests reject impossible dates. API integration tests
+cover preservation, clearing, export, due filtering, pagination, and cross-user
+rejection. The local browser journey advances a Los Angeles clock across midnight
+and observes future, due-today, and overdue states without changing the stored date.
+Review also identified the need for a stable keyboard-focus fallback when rescheduling
+removes the button that opened the editor.
+
+**Question:** Why not fetch the latest five applications and filter due items there?
+**Answer:** A due follow-up could be on another page. The server must filter the
+authenticated user's complete set first, then sort and paginate the matches.
+
+**Question:** Does saving a follow-up send an email?
+**Answer:** No. This feature is an in-app plan. Email delivery and abuse controls
+would require separate implementation. Understanding remains unconfirmed.
+
 This is our shared learning log. Add a short entry after a meaningful development
 milestone, not after every edit. Record the concept, HYRD example, evidence or
 limitation, and one understanding question. Do not store credentials or private data.

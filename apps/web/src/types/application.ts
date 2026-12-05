@@ -12,6 +12,8 @@ export const applicationStatuses = [
 export type ApplicationStatus = (typeof applicationStatuses)[number];
 
 export interface JobApplication {
+  nextAction?: string;
+  followUpDate?: string;
   id: string;
   company: string;
   position: string;

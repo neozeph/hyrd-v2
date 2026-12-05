@@ -208,6 +208,10 @@ Deliver in order:
 
 - M1.1: One optional next-action description and follow-up date per application.
   Show due today and overdue items, with reschedule and clear actions.
+  Implemented locally: bounded next action, PostgreSQL DATE, owner-scoped paginated
+  due queue, rescheduling/clearing, and additive JSON export fields. The device's
+  date defines today. No automatic email reminders. Local verification evidence
+  is tracked in verification-checkpoints.md. Hosted migration and deployment remain pending.
 - M1.2: Save a manually pasted job-description snapshot and optional application
   deadline. Display the captured date and source URL. Do not fetch arbitrary URLs.
 - M1.3: Record status transitions with timestamps in the same database transaction

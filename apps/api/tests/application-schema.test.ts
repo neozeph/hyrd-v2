@@ -7,6 +7,24 @@ import {
 const validApplication = { company: "Example", position: "Engineer" };
 
 describe("application input boundaries", () => {
+  it("accepts independent next actions and real date-only follow-ups", () => {
+    expect(createApplicationSchema.parse({ ...validApplication, nextAction: "  Email recruiter  ", followUpDate: "2028-02-29" }))
+      .toMatchObject({ nextAction: "Email recruiter", followUpDate: "2028-02-29" });
+    expect(updateApplicationSchema.parse({ nextAction: null, followUpDate: null }))
+      .toEqual({ nextAction: null, followUpDate: null });
+    expect(updateApplicationSchema.parse({ followUpDate: "2026-12-05" })).toEqual({ followUpDate: "2026-12-05" });
+  });
+  it.each(["2026-02-29", "2026-04-31", "2026-13-01", "2026-1-01", "0000-01-01", "2026-12-05T00:00:00Z"])("rejects invalid follow-up dates: %s", (followUpDate) => {
+    expect(createApplicationSchema.safeParse({ ...validApplication, followUpDate }).success).toBe(false);
+    expect(updateApplicationSchema.safeParse({ followUpDate }).success).toBe(false);
+  });
+  it("bounds next actions without requiring a date", () => {
+    expect(updateApplicationSchema.safeParse({ nextAction: "x".repeat(200) }).success).toBe(true);
+    for (const nextAction of [" ", "x".repeat(201)]) {
+      expect(createApplicationSchema.safeParse({ ...validApplication, nextAction }).success).toBe(false);
+      expect(updateApplicationSchema.safeParse({ nextAction }).success).toBe(false);
+    }
+  });
   it.each(["company", "position", "location"])(
     "accepts 200 characters but rejects 201 for %s on create and update",
     (field) => {

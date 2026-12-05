@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { useAuth } from "../auth/use-auth";
@@ -12,6 +12,7 @@ import {
   useRecentApplicationsQuery,
 } from "../lib/application-queries";
 import { ApiError } from "../lib/api-error";
+import { FollowUps } from "../components/applications/follow-ups";
 
 function DashboardSkeleton() {
   return (
@@ -45,6 +46,8 @@ function DashboardSkeleton() {
 export function DashboardPage() {
   const { isAuthenticated, logout, user } = useAuth();
   const navigate = useNavigate();
+  const followUpFocus = useRef<HTMLElement>(null);
+  const restoreFollowUpFocus = useCallback(() => { followUpFocus.current?.focus(); }, []);
   const [drawerMode, setDrawerMode] = useState<"create" | "view">("view");
   const [selectedApplicationId, setSelectedApplicationId] = useState<string | null>(
     null,
@@ -137,6 +140,7 @@ export function DashboardPage() {
 
           {!isLoading && error === null && stats !== undefined ? (
             <>
+              <FollowUps focusRef={followUpFocus} onOpen={openDetailDrawer} onExpiredSession={handleExpiredSession} />
               <section
                 aria-label="Application summary"
                 className="grid gap-3 lg:grid-cols-[1.8fr_1fr]"
@@ -231,6 +235,7 @@ export function DashboardPage() {
             key={`${drawerMode}-${selectedApplicationId ?? "new"}`}
             onClose={() => setIsDrawerOpen(false)}
             onExpiredSession={handleExpiredSession}
+            onRestoreFocus={restoreFollowUpFocus}
           />
         ) : null}
       </main>
